@@ -58,7 +58,7 @@ services:
     restart: unless-stopped
 
   registry:
-    image: apicurio/apicurio-registry:3.3.3
+    image: apicurio/apicurio-registry:3.3.5
     environment:
       APICURIO_STORAGE_KIND: sql
       APICURIO_STORAGE_SQL_KIND: postgresql
