@@ -43,7 +43,7 @@ jobs:
         if: matrix.part != 'core'
         env:
           MODULES: ${{ matrix.modules }}
-        run: ./mvnw -ntp -B install -pl "$MODULES" -am -DskipTests
+        run: ./mvnw -ntp -B install -pl "$MODULES" -am -DskipTests -DskipITs
 
       - name: Verify
         env:
