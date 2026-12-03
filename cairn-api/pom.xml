@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.2</version>
+    <version>4.2.0</version>
     <relativePath />
   </parent>
 
@@ -27,10 +27,10 @@
     <testcontainers.version>1.21.4</testcontainers.version>
     <cucumber.version>7.34.9</cucumber.version>
 
-    <openapi-generator-maven-plugin.version>7.26.0</openapi-generator-maven-plugin.version>
-    <springdoc-openapi.version>3.2.0</springdoc-openapi.version>
-    <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
-    <spotless-maven-plugin.version>3.10.4</spotless-maven-plugin.version>
+    <openapi-generator-maven-plugin.version>7.27.0</openapi-generator-maven-plugin.version>
+    <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
+    <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+    <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <palantir-java-format.version>2.96.0</palantir-java-format.version>
   </properties>
 
