@@ -77,7 +77,7 @@ class KafkaEventPublisherIT {
     private static final String UNREACHABLE_REGISTRY = "http://127.0.0.1:1/apis/registry/v3";
 
     @Container
-    static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.3.1");
+    static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.3.1").withStartupAttempts(3);
 
     @Container
     static GenericContainer<?> registry = newRegistry();

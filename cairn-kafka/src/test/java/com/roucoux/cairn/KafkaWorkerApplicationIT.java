@@ -46,7 +46,7 @@ class KafkaWorkerApplicationIT {
 
     @Container
     @ServiceConnection
-    static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.3.1");
+    static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.3.1").withStartupAttempts(3);
 
     @Container
     static GenericContainer<?> registry = new GenericContainer<>("apicurio/apicurio-registry:3.3.3")
