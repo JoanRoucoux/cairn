@@ -49,7 +49,7 @@ class KafkaWorkerApplicationIT {
     static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.3.1").withStartupAttempts(3);
 
     @Container
-    static GenericContainer<?> registry = new GenericContainer<>("apicurio/apicurio-registry:3.3.3")
+    static GenericContainer<?> registry = new GenericContainer<>("apicurio/apicurio-registry:3.3.5")
             .withExposedPorts(8080, 9000)
             .waitingFor(Wait.forHttp("/health/ready").forPort(9000).withStartupTimeout(Duration.ofSeconds(120)));
 
