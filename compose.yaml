@@ -71,7 +71,7 @@ services:
         condition: service_healthy
 
   registry:
-    image: apicurio/apicurio-registry:3.3.3
+    image: apicurio/apicurio-registry:3.3.5
     environment:
       APICURIO_STORAGE_KIND: sql
       APICURIO_STORAGE_SQL_KIND: postgresql
@@ -136,7 +136,7 @@ services:
     image: ghcr.io/joanroucoux/cairn-web:${WEB_TAG:?WEB_TAG must be set, e.g. sha-1a2b3c4 or a locally built tag}
 
   caddy:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     environment:
       CAIRN_DOMAIN: http://localhost
     ports:
