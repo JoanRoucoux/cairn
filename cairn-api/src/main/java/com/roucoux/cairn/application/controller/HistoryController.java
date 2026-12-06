@@ -61,8 +61,8 @@ class HistoryController implements HistoryApi {
 
     @Override
     public ResponseEntity<IntradayHistoryResponse> getIntradayHistory(LocalDate date) {
-        IntradayDay day =
-                date == null ? getIntradayHistory.currentSession(zone) : getIntradayHistory.intraday(date, zone);
+        LocalDate requested = date == null ? LocalDate.now(clock.withZone(zone)) : date;
+        IntradayDay day = getIntradayHistory.intraday(requested, zone);
         return ResponseEntity.ok(mapper.toIntradayResponse(day));
     }
 

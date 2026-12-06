@@ -94,7 +94,7 @@ class PortfolioAllocationAgreementTest {
 
         @Bean
         PortfolioService portfolioService(LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding) {
-            return new PortfolioService(loadHoldings, valueHolding, CLOCK, java.time.ZoneOffset.UTC);
+            return new PortfolioService(loadHoldings, valueHolding, CLOCK);
         }
 
         @Bean

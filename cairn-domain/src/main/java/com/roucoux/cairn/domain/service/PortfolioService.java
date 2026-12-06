@@ -1,18 +1,13 @@
 package com.roucoux.cairn.domain.service;
 
 import com.roucoux.cairn.domain.model.Allocation;
-import com.roucoux.cairn.domain.model.AssetClass;
 import com.roucoux.cairn.domain.model.Money;
 import com.roucoux.cairn.domain.model.Portfolio;
-import com.roucoux.cairn.domain.model.PriceSource;
-import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.model.ValuedHolding;
 import com.roucoux.cairn.domain.port.in.GetPortfolioUseCase;
 import com.roucoux.cairn.domain.port.in.ValueHoldingUseCase;
 import com.roucoux.cairn.domain.port.out.LoadHoldingsPort;
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,13 +20,11 @@ public class PortfolioService implements GetPortfolioUseCase {
     private final LoadHoldingsPort loadHoldings;
     private final ValueHoldingUseCase valueHolding;
     private final Clock clock;
-    private final ZoneId zone;
 
-    public PortfolioService(LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock, ZoneId zone) {
+    public PortfolioService(LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock) {
         this.loadHoldings = loadHoldings;
         this.valueHolding = valueHolding;
         this.clock = clock;
-        this.zone = zone;
     }
 
     @Override
@@ -56,25 +49,7 @@ public class PortfolioService implements GetPortfolioUseCase {
                 lines,
                 (int) lines.stream().filter(line -> line.isStale(clock)).count(),
                 (int) lines.stream().filter(ValuedHolding::isUnpriced).count(),
-                (int) lines.stream().filter(ValuedHolding::isNonEur).count(),
-                sessionDate(valuedLines));
-    }
-
-    private LocalDate sessionDate(List<ValuedHolding> valuedLines) {
-        LocalDate today = LocalDate.now(clock.withZone(zone));
-        return valuedLines.stream()
-                .filter(PortfolioService::isEquitySession)
-                .flatMap(line -> line.quote().stream())
-                .map(Quote::asOf)
-                .max(Comparator.naturalOrder())
-                .filter(day -> day.isBefore(today))
-                .orElse(today);
-    }
-
-    private static boolean isEquitySession(ValuedHolding line) {
-        AssetClass assetClass = line.instrument().assetClass();
-        return (assetClass == AssetClass.EQUITY || assetClass == AssetClass.ETF)
-                && line.instrument().priceSource() != PriceSource.MANUAL;
+                (int) lines.stream().filter(ValuedHolding::isNonEur).count());
     }
 
     private static Optional<Money> unrealizedGain(List<ValuedHolding> lines) {

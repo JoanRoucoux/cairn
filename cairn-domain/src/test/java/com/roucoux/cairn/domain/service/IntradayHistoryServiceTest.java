@@ -3,7 +3,6 @@ package com.roucoux.cairn.domain.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roucoux.cairn.domain.model.Allocation;
-import com.roucoux.cairn.domain.model.IntradayDay;
 import com.roucoux.cairn.domain.model.IntradayPoint;
 import com.roucoux.cairn.domain.model.IntradayValuation;
 import com.roucoux.cairn.domain.model.Money;
@@ -32,8 +31,7 @@ class IntradayHistoryServiceTest {
             List.of(),
             0,
             0,
-            0,
-            LocalDate.of(2026, 8, 26));
+            0);
 
     @Test
     void returnsOnlyTheRecordedPointsForAPastDay() {
@@ -125,59 +123,5 @@ class IntradayHistoryServiceTest {
         IntradayHistoryService service = new IntradayHistoryService(() -> PORTFOLIO, (from, to) -> List.of(), clock);
 
         assertThat(service.intraday(pastDay, PARIS).date()).isEqualTo(pastDay);
-    }
-
-    @Test
-    void currentSessionOnAPastDayReturnsItsRecordedPointsWithoutSyntheticOnes() {
-        LocalDate session = LocalDate.of(2026, 9, 25);
-        Instant recordedAt = session.atStartOfDay(PARIS).plusHours(10).toInstant();
-        Clock clock =
-                Clock.fixed(session.plusDays(1).atStartOfDay(PARIS).plusHours(8).toInstant(), PARIS);
-        Portfolio portfolio = portfolioWithSession(session);
-        IntradayHistoryService service = new IntradayHistoryService(
-                () -> portfolio,
-                (from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("109200"))),
-                clock);
-
-        IntradayDay day = service.currentSession(PARIS);
-
-        assertThat(day.date()).isEqualTo(session);
-        assertThat(day.points()).containsExactly(new IntradayPoint(recordedAt, new BigDecimal("109200")));
-    }
-
-    @Test
-    void currentSessionOnTodayReturnsTheOpeningRecordedAndNowPoints() {
-        LocalDate today = LocalDate.of(2026, 9, 24);
-        Instant recordedAt = today.atStartOfDay(PARIS).plusHours(10).toInstant();
-        Instant now = today.atStartOfDay(PARIS).plusHours(14).toInstant();
-        Clock clock = Clock.fixed(now, PARIS);
-        Portfolio portfolio = portfolioWithSession(today);
-        IntradayHistoryService service = new IntradayHistoryService(
-                () -> portfolio,
-                (from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("109200"))),
-                clock);
-
-        IntradayDay day = service.currentSession(PARIS);
-
-        assertThat(day.date()).isEqualTo(today);
-        assertThat(day.points())
-                .containsExactly(
-                        new IntradayPoint(today.atStartOfDay(PARIS).toInstant(), new BigDecimal("108000")),
-                        new IntradayPoint(recordedAt, new BigDecimal("109200")),
-                        new IntradayPoint(now, new BigDecimal("110000")));
-    }
-
-    private static Portfolio portfolioWithSession(LocalDate sessionDate) {
-        return new Portfolio(
-                PORTFOLIO.total(),
-                PORTFOLIO.dayChange(),
-                Optional.empty(),
-                List.<Allocation>of(),
-                List.<Allocation>of(),
-                List.of(),
-                0,
-                0,
-                0,
-                sessionDate);
     }
 }

@@ -849,7 +849,7 @@ paths:
           required: false
           description: >-
             The Europe/Paris day to return valuation points for. When absent, the response holds the
-            points of the current session day, the one `PortfolioResponse.sessionDate` names.
+            points of today.
           schema:
             type: string
             format: date
@@ -1189,18 +1189,7 @@ components:
         account and the full list of holdings. Returned by `GET /portfolio`.
       type: object
       required:
-        [
-          totalEur,
-          dayChangeEur,
-          sessionDate,
-          staleCount,
-          unvaluedCount,
-          nonEurCount,
-          generatedAt,
-          byAssetClass,
-          byAccount,
-          holdings,
-        ]
+        [totalEur, dayChangeEur, staleCount, unvaluedCount, nonEurCount, generatedAt, byAssetClass, byAccount, holdings]
       properties:
         totalEur:
           type: number
@@ -1208,15 +1197,8 @@ components:
           example: 142680.40
         dayChangeEur:
           type: number
-          description: The portfolio's value change since the previous close.
+          description: The portfolio's value change since 00:00 Europe/Paris.
           example: 980.60
-        sessionDate:
-          type: string
-          format: date
-          description: >-
-            The Europe/Paris day of the last equity session: the most recent quote day among the
-            valued EQUITY and ETF lines not priced manually when it is before today, otherwise today.
-          example: 2026-09-25
         dayChangeRatio:
           type: number
           nullable: true
@@ -1814,14 +1796,15 @@ components:
           type: number
           nullable: true
           description: >-
-            Value change since the previous close. Absent when there is no previous quote to compare with
-            or the instrument is quoted in another currency.
+            Value change since 00:00 Europe/Paris, against the latest quote dated before today. Zero when
+            the instrument has no quote dated today. Absent when its only quote is dated today or it is
+            quoted in another currency.
           example: 4.20
         dayChangeRatio:
           type: number
           nullable: true
           description: >-
-            Day change as a fraction of the previous close's value. Absent when the previous value is zero
+            Day change as a fraction of the value at 00:00 Europe/Paris. Absent when the previous value is zero
             or the instrument is quoted in another currency.
           example: 0.0125
     AccountResponse:

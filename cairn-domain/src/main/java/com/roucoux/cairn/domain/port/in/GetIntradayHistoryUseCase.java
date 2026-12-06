@@ -7,6 +7,4 @@ import java.time.ZoneId;
 public interface GetIntradayHistoryUseCase {
 
     IntradayDay intraday(LocalDate date, ZoneId zone);
-
-    IntradayDay currentSession(ZoneId zone);
 }

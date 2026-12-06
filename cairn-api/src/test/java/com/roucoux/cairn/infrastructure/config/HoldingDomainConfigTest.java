@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -100,8 +101,8 @@ class HoldingDomainConfigTest {
         Holding cash =
                 new Holding(UUID.randomUUID(), ACCOUNT.id(), EUROS.id(), new BigDecimal("20000"), null, Instant.EPOCH);
 
-        ValueHoldingUseCase useCase =
-                new HoldingDomainConfig().valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK);
+        ValueHoldingUseCase useCase = new HoldingDomainConfig()
+                .valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris"));
         ValuedHolding valued = useCase.value(cash).orElseThrow();
 
         assertThat(valued.marketValue().orElseThrow().amount()).isEqualByComparingTo("20000");

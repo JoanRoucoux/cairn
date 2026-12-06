@@ -125,10 +125,10 @@ class PortfolioDomainConfigTest {
                 return List.of();
             }
         };
-        ValueHoldingUseCase valueHolding =
-                new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, CLOCK);
+        ValueHoldingUseCase valueHolding = new HoldingValuationService(
+                loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris"));
         GetPortfolioUseCase getPortfolio =
-                new PortfolioDomainConfig().portfolioService(loadHoldings, valueHolding, CLOCK, ZONE);
+                new PortfolioDomainConfig().portfolioService(loadHoldings, valueHolding, CLOCK);
 
         GetPerformanceUseCase useCase =
                 new PortfolioDomainConfig().getPerformanceUseCase(getPortfolio, loadQuotes, CLOCK, ZONE);

@@ -52,8 +52,7 @@ class AllocationServiceTest {
             List.of(etfA, etfB, cash, unvalued, usd),
             0,
             1,
-            1,
-            LocalDate.of(2026, 8, 26));
+            1);
 
     private final AllocationService service = new AllocationService(() -> portfolio);
 
