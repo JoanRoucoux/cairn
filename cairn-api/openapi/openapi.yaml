@@ -846,8 +846,10 @@ paths:
       parameters:
         - name: date
           in: query
-          required: true
-          description: The Europe/Paris day to return valuation points for.
+          required: false
+          description: >-
+            The Europe/Paris day to return valuation points for. When absent, the response holds the
+            points of the current session day, the one `PortfolioResponse.sessionDate` names.
           schema:
             type: string
             format: date
@@ -1187,7 +1189,18 @@ components:
         account and the full list of holdings. Returned by `GET /portfolio`.
       type: object
       required:
-        [totalEur, dayChangeEur, staleCount, unvaluedCount, nonEurCount, generatedAt, byAssetClass, byAccount, holdings]
+        [
+          totalEur,
+          dayChangeEur,
+          sessionDate,
+          staleCount,
+          unvaluedCount,
+          nonEurCount,
+          generatedAt,
+          byAssetClass,
+          byAccount,
+          holdings,
+        ]
       properties:
         totalEur:
           type: number
@@ -1197,6 +1210,13 @@ components:
           type: number
           description: The portfolio's value change since the previous close.
           example: 980.60
+        sessionDate:
+          type: string
+          format: date
+          description: >-
+            The Europe/Paris day of the last equity session: the most recent quote day among the
+            valued EQUITY and ETF lines not priced manually when it is before today, otherwise today.
+          example: 2026-09-25
         dayChangeRatio:
           type: number
           nullable: true
@@ -2035,8 +2055,13 @@ components:
     IntradayHistoryResponse:
       description: A day's intraday valuation points. Returned by `GET /history/intraday`.
       type: object
-      required: [points]
+      required: [date, points]
       properties:
+        date:
+          type: string
+          format: date
+          description: The Europe/Paris day the points belong to.
+          example: 2026-09-25
         points:
           type: array
           description: One point per intraday refresh recorded that day, in chronological order.

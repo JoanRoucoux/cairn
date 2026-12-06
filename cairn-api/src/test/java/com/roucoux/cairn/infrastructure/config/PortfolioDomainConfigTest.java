@@ -128,7 +128,7 @@ class PortfolioDomainConfigTest {
         ValueHoldingUseCase valueHolding =
                 new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, CLOCK);
         GetPortfolioUseCase getPortfolio =
-                new PortfolioDomainConfig().portfolioService(loadHoldings, valueHolding, CLOCK);
+                new PortfolioDomainConfig().portfolioService(loadHoldings, valueHolding, CLOCK, ZONE);
 
         GetPerformanceUseCase useCase =
                 new PortfolioDomainConfig().getPerformanceUseCase(getPortfolio, loadQuotes, CLOCK, ZONE);

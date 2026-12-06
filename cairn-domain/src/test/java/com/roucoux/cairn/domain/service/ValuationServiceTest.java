@@ -10,6 +10,7 @@ import com.roucoux.cairn.domain.port.out.SaveValuationPort;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +27,8 @@ class ValuationServiceTest {
             List.<ValuedHolding>of(),
             0,
             0,
-            0);
+            0,
+            LocalDate.of(2026, 8, 26));
 
     @Test
     void writesAPointTruncatedToTheMinuteWithThePortfolioTotal() {

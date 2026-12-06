@@ -54,7 +54,7 @@ class BatchDomainConfig {
     @Bean
     GetPortfolioUseCase getPortfolioUseCase(
             LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock) {
-        return new PortfolioService(loadHoldings, valueHolding, clock);
+        return new PortfolioService(loadHoldings, valueHolding, clock, clock.getZone());
     }
 
     @Bean

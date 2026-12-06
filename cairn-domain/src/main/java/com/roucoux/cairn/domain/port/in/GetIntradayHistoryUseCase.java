@@ -1,11 +1,12 @@
 package com.roucoux.cairn.domain.port.in;
 
-import com.roucoux.cairn.domain.model.IntradayPoint;
+import com.roucoux.cairn.domain.model.IntradayDay;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 
 public interface GetIntradayHistoryUseCase {
 
-    List<IntradayPoint> intraday(LocalDate date, ZoneId zone);
+    IntradayDay intraday(LocalDate date, ZoneId zone);
+
+    IntradayDay currentSession(ZoneId zone);
 }

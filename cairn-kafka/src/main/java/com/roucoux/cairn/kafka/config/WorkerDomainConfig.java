@@ -98,8 +98,8 @@ class WorkerDomainConfig {
 
     @Bean
     GetPortfolioUseCase getPortfolioUseCase(
-            LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock) {
-        return new PortfolioService(loadHoldings, valueHolding, clock);
+            LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock, ZoneId zone) {
+        return new PortfolioService(loadHoldings, valueHolding, clock, zone);
     }
 
     @Bean

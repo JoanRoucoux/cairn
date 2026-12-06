@@ -185,8 +185,17 @@ class SnapshotServiceTest {
     private static SnapshotService serviceWith(Clock clock, List<ValuedHolding> lines, SaveSnapshotPort savePort) {
         Money total =
                 lines.stream().flatMap(line -> line.marketValue().stream()).reduce(Money.zeroEur(), Money::plus);
-        GetPortfolioUseCase getPortfolio =
-                () -> new Portfolio(total, Money.zeroEur(), Optional.empty(), List.of(), List.of(), lines, 0, 0, 0);
+        GetPortfolioUseCase getPortfolio = () -> new Portfolio(
+                total,
+                Money.zeroEur(),
+                Optional.empty(),
+                List.of(),
+                List.of(),
+                lines,
+                0,
+                0,
+                0,
+                LocalDate.of(2026, 8, 26));
         return new SnapshotService(getPortfolio, savePort, clock);
     }
 

@@ -2,6 +2,7 @@ package com.roucoux.cairn.application.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.roucoux.cairn.application.mapper.HistoryRestMapper;
 import com.roucoux.cairn.domain.model.HistoryMode;
 import com.roucoux.cairn.domain.model.HistoryPoint;
+import com.roucoux.cairn.domain.model.IntradayDay;
 import com.roucoux.cairn.domain.model.IntradayPoint;
 import com.roucoux.cairn.domain.port.in.GetHistoryUseCase;
 import com.roucoux.cairn.domain.port.in.GetIntradayHistoryUseCase;
@@ -174,17 +176,31 @@ class HistoryControllerTest {
     @Test
     void returnsTheDaysIntradayPoints() throws Exception {
         when(getIntradayHistory.intraday(eq(LocalDate.of(2026, 9, 24)), any()))
-                .thenReturn(
-                        List.of(new IntradayPoint(Instant.parse("2026-09-24T07:00:00Z"), new BigDecimal("108000.00"))));
+                .thenReturn(new IntradayDay(
+                        LocalDate.of(2026, 9, 24),
+                        List.of(new IntradayPoint(
+                                Instant.parse("2026-09-24T07:00:00Z"), new BigDecimal("108000.00")))));
 
         mockMvc.perform(get("/history/intraday").with(user("alex")).param("date", "2026-09-24"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value("2026-09-24"))
                 .andExpect(jsonPath("$.points[0].totalEur").value(108000.00))
                 .andExpect(jsonPath("$.points[0].at").value("2026-09-24T07:00:00Z"));
+        verify(getIntradayHistory, never()).currentSession(any());
     }
 
     @Test
-    void rejectsAMissingDate() throws Exception {
-        mockMvc.perform(get("/history/intraday").with(user("alex"))).andExpect(status().isBadRequest());
+    void returnsTheCurrentSessionWhenNoDateIsGiven() throws Exception {
+        when(getIntradayHistory.currentSession(any()))
+                .thenReturn(new IntradayDay(
+                        LocalDate.of(2026, 10, 16),
+                        List.of(new IntradayPoint(
+                                Instant.parse("2026-10-16T07:00:00Z"), new BigDecimal("109000.00")))));
+
+        mockMvc.perform(get("/history/intraday").with(user("alex")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value("2026-10-16"))
+                .andExpect(jsonPath("$.points[0].totalEur").value(109000.00));
+        verify(getIntradayHistory, never()).intraday(any(), any());
     }
 }

@@ -1,5 +1,6 @@
 package com.roucoux.cairn.domain.model;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,4 +13,5 @@ public record Portfolio(
         List<ValuedHolding> holdings,
         int staleCount,
         int unvaluedCount,
-        int nonEurCount) {}
+        int nonEurCount,
+        LocalDate sessionDate) {}

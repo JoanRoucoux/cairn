@@ -2,6 +2,7 @@ package com.roucoux.cairn.application.controller;
 
 import com.roucoux.cairn.application.mapper.HistoryRestMapper;
 import com.roucoux.cairn.domain.model.HistoryMode;
+import com.roucoux.cairn.domain.model.IntradayDay;
 import com.roucoux.cairn.domain.port.in.GetHistoryUseCase;
 import com.roucoux.cairn.domain.port.in.GetIntradayHistoryUseCase;
 import com.roucoux.cairn.generated.api.HistoryApi;
@@ -60,7 +61,9 @@ class HistoryController implements HistoryApi {
 
     @Override
     public ResponseEntity<IntradayHistoryResponse> getIntradayHistory(LocalDate date) {
-        return ResponseEntity.ok(mapper.toIntradayResponse(getIntradayHistory.intraday(date, zone)));
+        IntradayDay day =
+                date == null ? getIntradayHistory.currentSession(zone) : getIntradayHistory.intraday(date, zone);
+        return ResponseEntity.ok(mapper.toIntradayResponse(day));
     }
 
     private static HistoryMode toHistoryMode(String mode) {

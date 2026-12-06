@@ -146,14 +146,16 @@ class PortfolioControllerTest {
                 List.of(),
                 0,
                 2,
-                1);
+                1,
+                LocalDate.of(2026, 8, 21));
         when(getPortfolio.get()).thenReturn(portfolio);
 
         mockMvc.perform(get("/portfolio").with(user("alex")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalEur").value(1000.0))
                 .andExpect(jsonPath("$.unvaluedCount").value(2))
-                .andExpect(jsonPath("$.nonEurCount").value(1));
+                .andExpect(jsonPath("$.nonEurCount").value(1))
+                .andExpect(jsonPath("$.sessionDate").value("2026-08-21"));
     }
 
     @Test
@@ -237,7 +239,8 @@ class PortfolioControllerTest {
                 List.of(withPreviousQuote, withoutPreviousQuote),
                 0,
                 0,
-                0);
+                0,
+                LocalDate.of(2026, 8, 26));
         when(getPortfolio.get()).thenReturn(portfolio);
 
         mockMvc.perform(get("/portfolio").with(user("alex")))
@@ -356,7 +359,8 @@ class PortfolioControllerTest {
                 List.of(aHolding()),
                 0,
                 0,
-                0);
+                0,
+                LocalDate.of(2026, 8, 26));
     }
 
     private static Portfolio aPortfolioWithoutCostBasis() {
@@ -369,7 +373,8 @@ class PortfolioControllerTest {
                 List.of(),
                 0,
                 0,
-                0);
+                0,
+                LocalDate.of(2026, 8, 26));
     }
 
     private static ValuedHolding eurLine(BigDecimal quantity, BigDecimal price, boolean withPreviousQuote) {

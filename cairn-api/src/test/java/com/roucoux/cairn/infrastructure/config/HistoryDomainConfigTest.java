@@ -138,14 +138,15 @@ class HistoryDomainConfigTest {
                 List.of(),
                 0,
                 0,
-                0);
+                0,
+                LocalDate.of(2026, 8, 26));
         Clock clock = Clock.fixed(pastDay.plusDays(4).atStartOfDay(paris).toInstant(), paris);
         LoadValuationsPort loadValuations =
                 (from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("108500")));
 
         GetIntradayHistoryUseCase useCase =
                 new HistoryDomainConfig().intradayHistoryService(() -> portfolio, loadValuations, clock);
-        List<IntradayPoint> points = useCase.intraday(pastDay, paris);
+        List<IntradayPoint> points = useCase.intraday(pastDay, paris).points();
 
         assertThat(points).containsExactly(new IntradayPoint(recordedAt, new BigDecimal("108500")));
     }
