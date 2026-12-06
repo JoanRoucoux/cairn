@@ -26,9 +26,8 @@ import org.springframework.context.annotation.Configuration;
 class PortfolioDomainConfig {
 
     @Bean
-    PortfolioService portfolioService(
-            LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock, ZoneId zone) {
-        return new PortfolioService(loadHoldings, valueHolding, clock, zone);
+    PortfolioService portfolioService(LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock) {
+        return new PortfolioService(loadHoldings, valueHolding, clock);
     }
 
     @Bean

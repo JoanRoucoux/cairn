@@ -48,13 +48,13 @@ class BatchDomainConfig {
             LoadAccountsPort loadAccounts,
             LoadQuotesPort loadQuotes,
             Clock clock) {
-        return new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock);
+        return new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock, clock.getZone());
     }
 
     @Bean
     GetPortfolioUseCase getPortfolioUseCase(
             LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock) {
-        return new PortfolioService(loadHoldings, valueHolding, clock, clock.getZone());
+        return new PortfolioService(loadHoldings, valueHolding, clock);
     }
 
     @Bean

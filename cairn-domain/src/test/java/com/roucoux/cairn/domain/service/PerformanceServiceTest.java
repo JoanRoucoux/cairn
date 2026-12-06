@@ -507,8 +507,8 @@ class PerformanceServiceTest {
             };
 
             HoldingValuationService valueHolding =
-                    new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock);
-            GetPortfolioUseCase getPortfolio = new PortfolioService(loadHoldings, valueHolding, clock, zone);
+                    new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock, zone);
+            GetPortfolioUseCase getPortfolio = new PortfolioService(loadHoldings, valueHolding, clock);
             return new PerformanceService(getPortfolio, loadQuotes, clock, zone);
         }
     }

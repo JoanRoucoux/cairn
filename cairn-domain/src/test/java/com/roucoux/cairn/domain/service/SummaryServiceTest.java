@@ -392,15 +392,6 @@ class SummaryServiceTest {
 
     private static Portfolio portfolioOf(List<ValuedHolding> holdings) {
         return new Portfolio(
-                Money.zeroEur(),
-                Money.zeroEur(),
-                Optional.empty(),
-                List.of(),
-                List.of(),
-                holdings,
-                0,
-                0,
-                0,
-                LocalDate.of(2026, 8, 26));
+                Money.zeroEur(), Money.zeroEur(), Optional.empty(), List.of(), List.of(), holdings, 0, 0, 0);
     }
 }

@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
@@ -103,8 +104,8 @@ class HoldingValuationServiceTest {
     }
 
     @Test
-    void valuesALineWithOnlyOneQuoteWithoutPreviousQuote() {
-        Quote latest = etfQuote(LocalDate.of(2026, 9, 22), "100");
+    void valuesALineWhoseOnlyQuoteIsDatedTodayWithoutPreviousQuote() {
+        Quote latest = etfQuote(LocalDate.of(2026, 9, 23), "100");
 
         ValuedHolding line =
                 service(ETF, List.of(latest)).valueAll(List.of(etfLine())).get(0);
@@ -114,9 +115,9 @@ class HoldingValuationServiceTest {
     }
 
     @Test
-    void takesTheNewestQuoteAndTheOneBeforeIt() {
-        Quote older = etfQuote(LocalDate.of(2026, 9, 21), "90");
-        Quote newer = etfQuote(LocalDate.of(2026, 9, 22), "100");
+    void comparesAQuoteDatedTodayWithTheOneBeforeIt() {
+        Quote older = etfQuote(LocalDate.of(2026, 9, 22), "90");
+        Quote newer = etfQuote(LocalDate.of(2026, 9, 23), "100");
 
         ValuedHolding line =
                 service(ETF, List.of(older, newer)).valueAll(List.of(etfLine())).get(0);
@@ -124,6 +125,56 @@ class HoldingValuationServiceTest {
         assertThat(line.quote()).contains(newer);
         assertThat(line.previousQuote()).contains(older);
         assertThat(line.marketValue().orElseThrow().amount()).isEqualByComparingTo("200");
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("20");
+    }
+
+    @Test
+    void doesNotMoveALineWithNoQuoteDatedToday() {
+        Quote older = etfQuote(LocalDate.of(2026, 9, 21), "90");
+        Quote newer = etfQuote(LocalDate.of(2026, 9, 22), "100");
+
+        ValuedHolding line =
+                service(ETF, List.of(older, newer)).valueAll(List.of(etfLine())).get(0);
+
+        assertThat(line.previousQuote()).contains(newer);
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("0");
+        assertThat(line.dayChangeRatio().orElseThrow()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void doesNotMoveALineWhoseOnlyQuoteIsFromAnEarlierDay() {
+        Quote latest = etfQuote(LocalDate.of(2026, 9, 22), "100");
+
+        ValuedHolding line =
+                service(ETF, List.of(latest)).valueAll(List.of(etfLine())).get(0);
+
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void doesNotReplayFridaysMoveOnSunday() {
+        Quote thursday = etfQuote(LocalDate.of(2026, 9, 24), "90");
+        Quote friday = etfQuote(LocalDate.of(2026, 9, 25), "100");
+        Clock sunday = Clock.fixed(Instant.parse("2026-09-27T10:00:00Z"), ZoneOffset.UTC);
+
+        ValuedHolding line = service(ETF, List.of(thursday, friday), new AtomicInteger(), sunday)
+                .valueAll(List.of(etfLine()))
+                .get(0);
+
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void startsTheDayAtMidnightInParisRatherThanInUtc() {
+        Quote yesterday = etfQuote(LocalDate.of(2026, 9, 22), "90");
+        Quote today = etfQuote(LocalDate.of(2026, 9, 23), "100");
+        Clock justAfterParisMidnight = Clock.fixed(Instant.parse("2026-09-23T22:30:00Z"), ZoneOffset.UTC);
+
+        ValuedHolding line = service(ETF, List.of(yesterday, today), new AtomicInteger(), justAfterParisMidnight)
+                .valueAll(List.of(etfLine()))
+                .get(0);
+
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("0");
     }
 
     @Test
@@ -185,6 +236,11 @@ class HoldingValuationServiceTest {
 
     private static HoldingValuationService service(
             Instrument instrument, List<Quote> quotes, AtomicInteger quoteCalls) {
+        return service(instrument, quotes, quoteCalls, CLOCK);
+    }
+
+    private static HoldingValuationService service(
+            Instrument instrument, List<Quote> quotes, AtomicInteger quoteCalls, Clock clock) {
         LoadInstrumentsPort instruments = new LoadInstrumentsPort() {
             @Override
             public List<Instrument> findAll() {
@@ -248,6 +304,6 @@ class HoldingValuationServiceTest {
                 return Map.of();
             }
         };
-        return new HoldingValuationService(instruments, accounts, loadQuotes, CLOCK);
+        return new HoldingValuationService(instruments, accounts, loadQuotes, clock, ZoneId.of("Europe/Paris"));
     }
 }

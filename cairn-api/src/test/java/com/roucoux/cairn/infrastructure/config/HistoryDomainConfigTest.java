@@ -138,8 +138,7 @@ class HistoryDomainConfigTest {
                 List.of(),
                 0,
                 0,
-                0,
-                LocalDate.of(2026, 8, 26));
+                0);
         Clock clock = Clock.fixed(pastDay.plusDays(4).atStartOfDay(paris).toInstant(), paris);
         LoadValuationsPort loadValuations =
                 (from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("108500")));

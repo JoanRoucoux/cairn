@@ -92,14 +92,15 @@ class WorkerDomainConfig {
             LoadInstrumentsPort loadInstruments,
             LoadAccountsPort loadAccounts,
             LoadQuotesPort loadQuotes,
-            Clock clock) {
-        return new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock);
+            Clock clock,
+            ZoneId zone) {
+        return new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock, zone);
     }
 
     @Bean
     GetPortfolioUseCase getPortfolioUseCase(
-            LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock, ZoneId zone) {
-        return new PortfolioService(loadHoldings, valueHolding, clock, zone);
+            LoadHoldingsPort loadHoldings, ValueHoldingUseCase valueHolding, Clock clock) {
+        return new PortfolioService(loadHoldings, valueHolding, clock);
     }
 
     @Bean

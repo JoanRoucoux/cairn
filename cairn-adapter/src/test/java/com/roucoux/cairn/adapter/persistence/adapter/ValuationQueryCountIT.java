@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -99,8 +100,9 @@ class ValuationQueryCountIT {
                 entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
 
-        List<ValuedHolding> valued =
-                new HoldingValuationService(instruments, accounts, quotes, CLOCK).valueAll(holdings.findAll());
+        List<ValuedHolding> valued = new HoldingValuationService(
+                        instruments, accounts, quotes, CLOCK, ZoneId.of("Europe/Paris"))
+                .valueAll(holdings.findAll());
 
         assertThat(valued).hasSize(26);
         assertThat(valued).allSatisfy(line -> assertThat(line.previousQuote()).isPresent());

@@ -15,6 +15,7 @@ import com.roucoux.cairn.domain.service.CashBalanceService;
 import com.roucoux.cairn.domain.service.HoldingService;
 import com.roucoux.cairn.domain.service.HoldingValuationService;
 import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -62,7 +63,8 @@ class HoldingDomainConfig {
             LoadInstrumentsPort loadInstruments,
             LoadAccountsPort loadAccounts,
             LoadQuotesPort loadQuotes,
-            Clock clock) {
-        return new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock);
+            Clock clock,
+            ZoneId zone) {
+        return new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock, zone);
     }
 }

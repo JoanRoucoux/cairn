@@ -30,6 +30,7 @@ import com.roucoux.cairn.domain.port.out.SaveValuationPort;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -138,9 +139,9 @@ class WorkerDomainConfigTest {
 
     @Test
     void wiresTheHoldingSlicesSoAnEmptyPortfolioTotalsToZero() {
-        ValueHoldingUseCase valueHolding = config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK);
-        GetPortfolioUseCase getPortfolio =
-                config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK, java.time.ZoneId.of("Europe/Paris"));
+        ValueHoldingUseCase valueHolding =
+                config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris"));
+        GetPortfolioUseCase getPortfolio = config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK);
 
         Portfolio portfolio = getPortfolio.get();
 
@@ -149,9 +150,9 @@ class WorkerDomainConfigTest {
 
     @Test
     void wiresTheValuationSliceSoRecordingSaves() {
-        ValueHoldingUseCase valueHolding = config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK);
-        GetPortfolioUseCase getPortfolio =
-                config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK, java.time.ZoneId.of("Europe/Paris"));
+        ValueHoldingUseCase valueHolding =
+                config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris"));
+        GetPortfolioUseCase getPortfolio = config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK);
         List<IntradayValuation> saved = new ArrayList<>();
         SaveValuationPort saveValuation = new SaveValuationPort() {
             @Override
@@ -181,9 +182,9 @@ class WorkerDomainConfigTest {
 
     @Test
     void wiresThePerformanceSliceSoAnEmptyPortfolioHasNoChange() {
-        ValueHoldingUseCase valueHolding = config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK);
-        GetPortfolioUseCase getPortfolio =
-                config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK, java.time.ZoneId.of("Europe/Paris"));
+        ValueHoldingUseCase valueHolding =
+                config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris"));
+        GetPortfolioUseCase getPortfolio = config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK);
 
         com.roucoux.cairn.domain.port.in.GetPerformanceUseCase getPerformance =
                 config.getPerformanceUseCase(getPortfolio, loadQuotes, CLOCK, java.time.ZoneId.of("Europe/Paris"));
@@ -197,9 +198,9 @@ class WorkerDomainConfigTest {
 
     @Test
     void wiresTheSummarySliceSoSendingCallsTheNotificationPort() {
-        ValueHoldingUseCase valueHolding = config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK);
-        GetPortfolioUseCase getPortfolio =
-                config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK, java.time.ZoneId.of("Europe/Paris"));
+        ValueHoldingUseCase valueHolding =
+                config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris"));
+        GetPortfolioUseCase getPortfolio = config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK);
         com.roucoux.cairn.domain.port.in.GetPerformanceUseCase getPerformance =
                 config.getPerformanceUseCase(getPortfolio, loadQuotes, CLOCK, java.time.ZoneId.of("Europe/Paris"));
         List<com.roucoux.cairn.domain.model.Summary> sent = new ArrayList<>();

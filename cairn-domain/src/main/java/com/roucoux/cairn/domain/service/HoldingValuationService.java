@@ -11,6 +11,7 @@ import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
 import com.roucoux.cairn.domain.port.out.LoadQuotesPort;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,16 +26,19 @@ public class HoldingValuationService implements ValueHoldingUseCase {
     private final LoadAccountsPort loadAccounts;
     private final LoadQuotesPort loadQuotes;
     private final Clock clock;
+    private final ZoneId zone;
 
     public HoldingValuationService(
             LoadInstrumentsPort loadInstruments,
             LoadAccountsPort loadAccounts,
             LoadQuotesPort loadQuotes,
-            Clock clock) {
+            Clock clock,
+            ZoneId zone) {
         this.loadInstruments = loadInstruments;
         this.loadAccounts = loadAccounts;
         this.loadQuotes = loadQuotes;
         this.clock = clock;
+        this.zone = zone;
     }
 
     @Override
@@ -82,7 +86,9 @@ public class HoldingValuationService implements ValueHoldingUseCase {
         }
         List<Quote> latestTwo = quotes.getOrDefault(instrument.id(), List.of());
         Optional<Quote> latest = latestTwo.stream().findFirst();
-        Optional<Quote> previous = latestTwo.stream().skip(1).findFirst();
+        LocalDate today = LocalDate.now(clock.withZone(zone));
+        Optional<Quote> previous = latest.filter(quote -> quote.asOf().isBefore(today))
+                .or(() -> latestTwo.stream().skip(1).findFirst());
         return Optional.of(new ValuedHolding(holding, instrument, account, latest, previous));
     }
 }
