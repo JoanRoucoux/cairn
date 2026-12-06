@@ -32,6 +32,8 @@ import org.junit.jupiter.api.Test;
 
 class PortfolioServiceTest {
 
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+
     private static final Clock CLOCK = Clock.fixed(
             LocalDate.of(2026, 8, 21)
                     .atTime(20, 0)
@@ -128,6 +130,78 @@ class PortfolioServiceTest {
         assertThat(portfolio.nonEurCount()).isEqualTo(1);
     }
 
+    @Test
+    void theSessionIsTheLastEquityDayOnAWeekend() {
+        PortfolioService service = serviceWith(
+                List.of(holdingQuotedOn(LocalDate.of(2026, 8, 21), AssetClass.EQUITY)), clockOn(2026, 8, 22, 10));
+
+        assertThat(service.get().sessionDate()).isEqualTo(LocalDate.of(2026, 8, 21));
+    }
+
+    @Test
+    void theSessionIsTodayWhenAnEquityIsQuotedToday() {
+        PortfolioService service = serviceWith(
+                List.of(
+                        holdingQuotedOn(LocalDate.of(2026, 8, 21), AssetClass.EQUITY),
+                        holdingQuotedOn(LocalDate.of(2026, 8, 24), AssetClass.EQUITY)),
+                clockOn(2026, 8, 24, 10));
+
+        assertThat(service.get().sessionDate()).isEqualTo(LocalDate.of(2026, 8, 24));
+    }
+
+    @Test
+    void theSessionIsTodayForACryptoOnlyPortfolio() {
+        PortfolioService service = serviceWith(
+                List.of(holdingQuotedOn(LocalDate.of(2026, 8, 21), AssetClass.CRYPTO)), clockOn(2026, 8, 22, 10));
+
+        assertThat(service.get().sessionDate()).isEqualTo(LocalDate.of(2026, 8, 22));
+    }
+
+    @Test
+    void aManuallyPricedEquityDoesNotDefineTheSession() {
+        PortfolioService service = serviceWith(
+                List.of(
+                        manualEquityQuotedOn(LocalDate.of(2026, 8, 3)),
+                        holdingQuotedOn(LocalDate.of(2026, 8, 21), AssetClass.EQUITY)),
+                clockOn(2026, 8, 22, 10));
+        PortfolioService manualOnly =
+                serviceWith(List.of(manualEquityQuotedOn(LocalDate.of(2026, 8, 3))), clockOn(2026, 8, 22, 10));
+
+        assertThat(service.get().sessionDate()).isEqualTo(LocalDate.of(2026, 8, 21));
+        assertThat(manualOnly.get().sessionDate()).isEqualTo(LocalDate.of(2026, 8, 22));
+    }
+
+    @Test
+    void anEtfDefinesTheSession() {
+        PortfolioService service = serviceWith(
+                List.of(holdingQuotedOn(LocalDate.of(2026, 8, 21), AssetClass.ETF)), clockOn(2026, 8, 22, 10));
+
+        assertThat(service.get().sessionDate()).isEqualTo(LocalDate.of(2026, 8, 21));
+    }
+
+    @Test
+    void theSessionIsTodayWhenNoLineIsPriced() {
+        PortfolioService service = serviceWith(List.of(unvaluedLine(AssetClass.EQUITY)), clockOn(2026, 8, 22, 10));
+
+        assertThat(service.get().sessionDate()).isEqualTo(LocalDate.of(2026, 8, 22));
+    }
+
+    private static Clock clockOn(int year, int month, int day, int hour) {
+        return Clock.fixed(
+                LocalDate.of(year, month, day).atTime(hour, 0).atZone(PARIS).toInstant(), PARIS);
+    }
+
+    private static Line manualEquityQuotedOn(LocalDate asOf) {
+        UUID instrumentId = UUID.randomUUID();
+        Account account = new Account(UUID.randomUUID(), "Test", AccountType.CTO, "Test");
+        Instrument instrument =
+                new Instrument(instrumentId, "Test", null, "EUR", AssetClass.EQUITY, PriceSource.MANUAL, null, null);
+        Holding holding =
+                new Holding(UUID.randomUUID(), account.id(), instrumentId, BigDecimal.ONE, null, Instant.EPOCH);
+        Quote quote = new Quote(instrumentId, asOf, BigDecimal.TEN, "EUR", PriceSource.MANUAL, CLOCK.instant());
+        return new Line(holding, instrument, account, quote);
+    }
+
     private static Line nonEurLine(String isin, String currency) {
         UUID instrumentId = UUID.randomUUID();
         Account account = new Account(UUID.randomUUID(), "Test", AccountType.CTO, "Test");
@@ -174,6 +248,10 @@ class PortfolioServiceTest {
     }
 
     private static PortfolioService serviceWith(List<Line> lines) {
+        return serviceWith(lines, CLOCK);
+    }
+
+    private static PortfolioService serviceWith(List<Line> lines, Clock clock) {
         List<Holding> holdings = lines.stream().map(Line::holding).toList();
         List<Instrument> instruments = lines.stream().map(Line::instrument).toList();
         List<Account> accounts = lines.stream().map(Line::account).distinct().toList();
@@ -275,7 +353,10 @@ class PortfolioServiceTest {
         };
 
         return new PortfolioService(
-                loadHoldings, new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, CLOCK), CLOCK);
+                loadHoldings,
+                new HoldingValuationService(loadInstruments, loadAccounts, loadQuotes, clock),
+                clock,
+                PARIS);
     }
 
     private static PortfolioService serviceWithSamplePortfolio() {

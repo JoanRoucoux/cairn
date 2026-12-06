@@ -1,5 +1,6 @@
 package com.roucoux.cairn.domain.service;
 
+import com.roucoux.cairn.domain.model.IntradayDay;
 import com.roucoux.cairn.domain.model.IntradayPoint;
 import com.roucoux.cairn.domain.model.Portfolio;
 import com.roucoux.cairn.domain.port.in.GetIntradayHistoryUseCase;
@@ -25,7 +26,17 @@ public class IntradayHistoryService implements GetIntradayHistoryUseCase {
     }
 
     @Override
-    public List<IntradayPoint> intraday(LocalDate date, ZoneId zone) {
+    public IntradayDay intraday(LocalDate date, ZoneId zone) {
+        return day(date, zone, null);
+    }
+
+    @Override
+    public IntradayDay currentSession(ZoneId zone) {
+        Portfolio portfolio = getPortfolio.get();
+        return day(portfolio.sessionDate(), zone, portfolio);
+    }
+
+    private IntradayDay day(LocalDate date, ZoneId zone, Portfolio known) {
         Instant startOfDay = date.atStartOfDay(zone).toInstant();
         Instant endOfDay = date.plusDays(1).atStartOfDay(zone).toInstant();
         List<IntradayPoint> recorded = loadValuations.findBetween(startOfDay, endOfDay).stream()
@@ -34,10 +45,10 @@ public class IntradayHistoryService implements GetIntradayHistoryUseCase {
 
         boolean isToday = date.equals(LocalDate.now(clock.withZone(zone)));
         if (!isToday) {
-            return recorded;
+            return new IntradayDay(date, recorded);
         }
 
-        Portfolio portfolio = getPortfolio.get();
+        Portfolio portfolio = known != null ? known : getPortfolio.get();
         Instant now = clock.instant();
         List<IntradayPoint> points = new ArrayList<>();
         points.add(new IntradayPoint(
@@ -46,6 +57,6 @@ public class IntradayHistoryService implements GetIntradayHistoryUseCase {
                 .filter(point -> point.at().isAfter(startOfDay) && !point.at().isAfter(now))
                 .forEach(points::add);
         points.add(new IntradayPoint(now, portfolio.total().amount()));
-        return points;
+        return new IntradayDay(date, points);
     }
 }

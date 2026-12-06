@@ -1,6 +1,7 @@
 package com.roucoux.cairn.application.mapper;
 
 import com.roucoux.cairn.domain.model.HistoryMode;
+import com.roucoux.cairn.domain.model.IntradayDay;
 import com.roucoux.cairn.domain.model.IntradayPoint;
 import com.roucoux.cairn.generated.model.HistoryResponse;
 import com.roucoux.cairn.generated.model.IntradayHistoryResponse;
@@ -30,9 +31,11 @@ public class HistoryRestMapper {
         return dto;
     }
 
-    public IntradayHistoryResponse toIntradayResponse(List<IntradayPoint> points) {
+    public IntradayHistoryResponse toIntradayResponse(IntradayDay day) {
         IntradayHistoryResponse response = new IntradayHistoryResponse();
-        response.setPoints(points.stream().map(this::toIntradayHistoryPoint).toList());
+        response.setDate(day.date());
+        response.setPoints(
+                day.points().stream().map(this::toIntradayHistoryPoint).toList());
         return response;
     }
 
