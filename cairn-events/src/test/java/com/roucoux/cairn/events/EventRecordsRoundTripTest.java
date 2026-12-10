@@ -107,7 +107,7 @@ class EventRecordsRoundTripTest {
                 .setTotal(new BigDecimal("110000.0000"))
                 .setPeak(new BigDecimal("130000.0000"))
                 .setPeakAt(Instant.parse("2026-08-01T08:00:00.000Z"))
-                .setDrawdownRatio(new BigDecimal("-0.153846"))
+                .setDrawdownRatio(new BigDecimal("0.153846"))
                 .setTierPercent(15)
                 .build();
 
