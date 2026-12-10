@@ -153,7 +153,7 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(2)
+    @Order(1)
     void publishesARefreshCompletedEvent() {
         KafkaEventPublisher publisher = publisherFor(registryUrl(registry));
 
@@ -170,7 +170,7 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(3)
+    @Order(2)
     void anUnregisteredSchemaIsLoggedAndSwallowed() {
         KafkaEventPublisher publisher = publisherFor(registryUrl(emptyRegistry));
 
@@ -182,7 +182,7 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(4)
+    @Order(3)
     void aSchemaRegisteredWithOtherContentIsNeverUsed() throws Exception {
         JsonNode other = JSON.readTree(RefreshCompletedEvent.getClassSchema().toString());
         ((ObjectNode) other)
@@ -203,7 +203,7 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(5)
+    @Order(4)
     void aLaterPublishSucceedsWithoutRestart() throws Exception {
         KafkaEventPublisher publisher = publisherFor(registryUrl(emptyRegistry));
         publisher.publish(refreshCompleted(1));
@@ -221,7 +221,7 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(6)
+    @Order(5)
     void anUnreachableRegistryReturnsWithinThreeSeconds() {
         KafkaEventPublisher publisher = publisherFor(UNREACHABLE_REGISTRY);
 
@@ -232,7 +232,7 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(7)
+    @Order(6)
     void neverThrowsWhenTheBrokerIsUnreachableEvenAcrossSeveralEvents() {
         Map<String, Object> config = producerConfig(registryUrl(registry));
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "127.0.0.1:1");
@@ -257,21 +257,24 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(8)
+    @Order(7)
     void aRegistryOutageAfterAFirstPublishDoesNotSlowPublishing() {
         KafkaEventPublisher publisher = publisherFor(registryUrl(outageRegistry));
         publisher.publish(refreshCompleted(1));
-        pollNext(Topics.PORTFOLIO);
+        AvroKafkaDeserializer<SpecificRecord> reader = deserializer(outageRegistry);
+        reader.deserialize(Topics.PORTFOLIO, pollNext(Topics.PORTFOLIO).value());
         outageRegistry.stop();
 
         assertTimeout(Duration.ofSeconds(3), () -> publisher.publish(refreshCompleted(2)));
 
-        assertThat(pollNext(Topics.PORTFOLIO).topic()).isEqualTo(Topics.PORTFOLIO);
+        RefreshCompletedEvent second = (RefreshCompletedEvent)
+                reader.deserialize(Topics.PORTFOLIO, pollNext(Topics.PORTFOLIO).value());
+        assertThat(second.getRefreshed()).isEqualTo(2);
         assertThat(appender.list).isEmpty();
     }
 
     @Test
-    @Order(9)
+    @Order(8)
     void anExpiredCacheEntrySurvivesARegistryOutage() throws Exception {
         Map<String, Object> config = producerConfig(registryUrl(expiryRegistry));
         config.put("apicurio.registry.check-period-ms", 500);
@@ -372,7 +375,8 @@ class KafkaEventPublisherIT {
     private void assertNothingOnTopic(String topic) {
         assertThatCode(() -> {
                     ConsumerRecord<String, byte[]> record = pollUntil(topic, found -> true, Duration.ofSeconds(3));
-                    throw new AssertionError("unexpected record " + record.key());
+                    throw new AssertionError("unexpected record at offset " + record.offset() + " with "
+                            + record.value().length + " bytes");
                 })
                 .isInstanceOf(NoRecord.class);
     }
