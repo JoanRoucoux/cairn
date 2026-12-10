@@ -17,8 +17,13 @@ import ch.qos.logback.core.read.ListAppender;
 import com.roucoux.cairn.domain.model.AssetClass;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
+import com.roucoux.cairn.domain.model.event.ValuationRecorded;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.Topics;
+import com.roucoux.cairn.events.ValuationRecordedEvent;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.apache.avro.specific.SpecificRecord;
@@ -95,5 +100,24 @@ class KafkaEventPublisherTest {
         assertThat(record.getRefreshed()).isEqualTo(3);
         assertThat(record.getFailed()).isEqualTo(2);
         assertThat(record.getMetadata().getSource()).isEqualTo("cairn-batch");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aValuationGoesToThePortfolioTopicWithNoKey() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-kafka");
+
+        publisher.publish(new ValuationRecorded(
+                Instant.parse("2026-10-25T09:30:00Z"),
+                new BigDecimal("1000"),
+                new BigDecimal("12"),
+                Optional.of(new BigDecimal("0.012"))));
+
+        ArgumentCaptor<SpecificRecord> value = ArgumentCaptor.forClass(SpecificRecord.class);
+        verify(template).send(eq(Topics.PORTFOLIO), isNull(), value.capture());
+        ValuationRecordedEvent record = (ValuationRecordedEvent) value.getValue();
+        assertThat(record.getTotal()).isEqualTo(new BigDecimal("1000.0000"));
+        assertThat(record.getMetadata().getSource()).isEqualTo("cairn-kafka");
     }
 }

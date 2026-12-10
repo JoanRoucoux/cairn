@@ -154,6 +154,7 @@ class WorkerDomainConfigTest {
                 config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris"));
         GetPortfolioUseCase getPortfolio = config.getPortfolioUseCase(loadHoldings, valueHolding, CLOCK);
         List<IntradayValuation> saved = new ArrayList<>();
+        List<DomainEvent> published = new ArrayList<>();
         SaveValuationPort saveValuation = new SaveValuationPort() {
             @Override
             public void upsert(IntradayValuation valuation) {
@@ -164,10 +165,15 @@ class WorkerDomainConfigTest {
             public void deleteBefore(Instant cutoff) {}
         };
 
-        RecordValuationUseCase recordValuation = config.recordValuationUseCase(getPortfolio, saveValuation);
+        RecordValuationUseCase recordValuation = config.recordValuationUseCase(
+                getPortfolio,
+                config.getPerformanceUseCase(getPortfolio, loadQuotes, CLOCK, ZoneId.of("Europe/Paris")),
+                saveValuation,
+                published::add);
         recordValuation.record(NOW);
 
         assertThat(saved).hasSize(1);
+        assertThat(published).hasSize(1);
     }
 
     @Test

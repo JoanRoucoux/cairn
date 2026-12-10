@@ -4,12 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roucoux.cairn.domain.model.IntradayValuation;
 import com.roucoux.cairn.domain.model.Money;
+import com.roucoux.cairn.domain.model.Performance;
+import com.roucoux.cairn.domain.model.PerformanceRange;
 import com.roucoux.cairn.domain.model.Portfolio;
 import com.roucoux.cairn.domain.model.ValuedHolding;
+import com.roucoux.cairn.domain.model.event.DomainEvent;
+import com.roucoux.cairn.domain.model.event.ValuationRecorded;
+import com.roucoux.cairn.domain.port.in.GetPerformanceUseCase;
 import com.roucoux.cairn.domain.port.out.SaveValuationPort;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -40,7 +46,7 @@ class ValuationServiceTest {
             @Override
             public void deleteBefore(Instant cutoff) {}
         };
-        ValuationService service = new ValuationService(() -> PORTFOLIO, savePort);
+        ValuationService service = serviceWith(savePort, event -> {});
 
         IntradayValuation recorded = service.record(Instant.parse("2026-09-24T13:47:31Z"));
 
@@ -61,7 +67,7 @@ class ValuationServiceTest {
                 cutoffs.add(cutoff);
             }
         };
-        ValuationService service = new ValuationService(() -> PORTFOLIO, savePort);
+        ValuationService service = serviceWith(savePort, event -> {});
 
         service.record(Instant.parse("2026-09-24T13:47:31Z"));
 
@@ -83,10 +89,113 @@ class ValuationServiceTest {
                 order.add("deleteBefore");
             }
         };
-        ValuationService service = new ValuationService(() -> PORTFOLIO, savePort);
+        ValuationService service = serviceWith(savePort, event -> {});
 
         service.record(Instant.parse("2026-09-24T13:47:31Z"));
 
         assertThat(order).containsExactly("upsert", "deleteBefore");
+    }
+
+    @Test
+    void recordPublishesTheValuationWithTheDayFiguresOfTheD1Performance() {
+        List<DomainEvent> published = new ArrayList<>();
+        List<PerformanceRange> ranges = new ArrayList<>();
+        GetPerformanceUseCase getPerformance = new GetPerformanceUseCase() {
+            @Override
+            public Performance performance(PerformanceRange range) {
+                ranges.add(range);
+                return performanceOf("120.5", Optional.of(new BigDecimal("0.012")));
+            }
+
+            @Override
+            public Performance performanceSince(LocalDate baseline) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        ValuationService service = new ValuationService(() -> PORTFOLIO, getPerformance, noopSave(), published::add);
+
+        service.record(Instant.parse("2026-09-24T13:47:31Z"));
+
+        assertThat(ranges).containsExactly(PerformanceRange.D1);
+        assertThat(published).hasSize(1);
+        ValuationRecorded event = (ValuationRecorded) published.getFirst();
+        assertThat(event.at()).isEqualTo(Instant.parse("2026-09-24T13:47:00Z"));
+        assertThat(event.total()).isEqualByComparingTo("25950");
+        assertThat(event.dayChange()).isEqualByComparingTo("120.5");
+        assertThat(event.dayChangeRatio())
+                .hasValueSatisfying(ratio -> assertThat(ratio).isEqualByComparingTo("0.012"));
+    }
+
+    @Test
+    void recordPublishesAnEmptyRatioWhenThePerformanceHasNone() {
+        List<DomainEvent> published = new ArrayList<>();
+        ValuationService service = new ValuationService(
+                () -> PORTFOLIO, stubbing(performanceOf("0", Optional.empty())), noopSave(), published::add);
+
+        service.record(Instant.parse("2026-09-24T13:47:31Z"));
+
+        assertThat(((ValuationRecorded) published.getFirst()).dayChangeRatio()).isEmpty();
+    }
+
+    @Test
+    void recordPublishesAfterTheUpsert() {
+        List<String> order = new ArrayList<>();
+        SaveValuationPort savePort = new SaveValuationPort() {
+            @Override
+            public void upsert(IntradayValuation valuation) {
+                order.add("upsert");
+            }
+
+            @Override
+            public void deleteBefore(Instant cutoff) {}
+        };
+        ValuationService service = serviceWith(savePort, event -> order.add("publish"));
+
+        service.record(Instant.parse("2026-09-24T13:47:31Z"));
+
+        assertThat(order).containsExactly("upsert", "publish");
+    }
+
+    private static ValuationService serviceWith(
+            SaveValuationPort savePort, com.roucoux.cairn.domain.port.out.PublishEventPort publishEvent) {
+        return new ValuationService(
+                () -> PORTFOLIO, stubbing(performanceOf("1", Optional.empty())), savePort, publishEvent);
+    }
+
+    private static GetPerformanceUseCase stubbing(Performance performance) {
+        return new GetPerformanceUseCase() {
+            @Override
+            public Performance performance(PerformanceRange range) {
+                return performance;
+            }
+
+            @Override
+            public Performance performanceSince(LocalDate baseline) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+
+    private static SaveValuationPort noopSave() {
+        return new SaveValuationPort() {
+            @Override
+            public void upsert(IntradayValuation valuation) {}
+
+            @Override
+            public void deleteBefore(Instant cutoff) {}
+        };
+    }
+
+    private static Performance performanceOf(String change, Optional<BigDecimal> ratio) {
+        return new Performance(
+                Optional.of(PerformanceRange.D1),
+                LocalDate.parse("2026-09-24"),
+                LocalDate.parse("2026-09-24"),
+                false,
+                Optional.empty(),
+                Money.eur(new BigDecimal("25950")),
+                Money.eur(new BigDecimal(change)),
+                ratio,
+                List.of());
     }
 }
