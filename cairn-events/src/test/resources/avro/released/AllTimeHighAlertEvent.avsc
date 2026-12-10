@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "AllTimeHighAlertEvent",
+  "namespace": "com.roucoux.cairn.events",
+  "fields": [
+    {"name": "metadata", "type": "com.roucoux.cairn.events.EventMetadata"},
+    {"name": "at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "total", "type": {"type": "bytes", "logicalType": "decimal", "precision": 19, "scale": 4}},
+    {"name": "previousPeak", "type": {"type": "bytes", "logicalType": "decimal", "precision": 19, "scale": 4}}
+  ]
+}

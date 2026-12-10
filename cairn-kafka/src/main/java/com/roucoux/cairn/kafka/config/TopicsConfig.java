@@ -19,6 +19,16 @@ class TopicsConfig {
         return topic(Topics.PORTFOLIO);
     }
 
+    @Bean
+    NewTopic alertsTopic() {
+        return topic(Topics.ALERTS);
+    }
+
+    @Bean
+    NewTopic alertsDeadLetterTopic() {
+        return topic(Topics.ALERTS_DLT);
+    }
+
     private static NewTopic topic(String name) {
         return TopicBuilder.name(name)
                 .partitions(PARTITIONS)

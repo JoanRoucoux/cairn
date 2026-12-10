@@ -17,13 +17,18 @@ class SchemaCompatibilityTest {
         for (String name : new String[] {"EventMetadata", "AssetClass", "RefreshTrigger"}) {
             parse(parser, name);
         }
-        Schema releasedRefresh = parse(parser, "RefreshCompletedEvent");
-
-        assertThat(SchemaCompatibility.checkReaderWriterCompatibility(
-                                RefreshCompletedEvent.getClassSchema(), releasedRefresh)
-                        .getType())
-                .as("RefreshCompletedEvent")
-                .isEqualTo(SchemaCompatibilityType.COMPATIBLE);
+        for (Schema current : new Schema[] {
+            RefreshCompletedEvent.getClassSchema(),
+            ValuationRecordedEvent.getClassSchema(),
+            DayMoveAlertEvent.getClassSchema(),
+            AllTimeHighAlertEvent.getClassSchema(),
+            DrawdownAlertEvent.getClassSchema()
+        }) {
+            assertThat(SchemaCompatibility.checkReaderWriterCompatibility(current, parse(parser, current.getName()))
+                            .getType())
+                    .as(current.getName())
+                    .isEqualTo(SchemaCompatibilityType.COMPATIBLE);
+        }
     }
 
     private static Schema parse(Schema.Parser parser, String name) throws IOException {
