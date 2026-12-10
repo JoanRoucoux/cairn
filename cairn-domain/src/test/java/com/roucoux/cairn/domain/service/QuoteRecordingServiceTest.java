@@ -9,7 +9,6 @@ import com.roucoux.cairn.domain.model.Instrument;
 import com.roucoux.cairn.domain.model.PriceSource;
 import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.model.event.DomainEvent;
-import com.roucoux.cairn.domain.model.event.PriceUpdated;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
@@ -50,17 +49,15 @@ class QuoteRecordingServiceTest {
     }
 
     @Test
-    void announcesThePriceThenAManualRefreshOfTheAssetClassOnceTheQuoteIsSaved() {
+    void announcesAManualRefreshOfTheAssetClassOnceTheQuoteIsSaved() {
         QuoteRecordingService service =
                 new QuoteRecordingService(new StubLoadInstrumentsPort(List.of(LIVRET_A)), saveQuote, announcements);
 
-        Quote quote = service.record(LIVRET_A.id(), LocalDate.of(2026, 8, 20), new BigDecimal("57.48"));
+        service.record(LIVRET_A.id(), LocalDate.of(2026, 8, 20), new BigDecimal("57.48"));
 
-        assertThat(calls).containsExactly("save", "publish", "publish");
+        assertThat(calls).containsExactly("save", "publish");
         assertThat(published)
-                .containsExactly(
-                        new PriceUpdated(quote),
-                        new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
+                .containsExactly(new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
     }
 
     @Test

@@ -3,16 +3,13 @@ package com.roucoux.cairn.adapter.messaging.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roucoux.cairn.adapter.messaging.adapter.KafkaEventPublisher;
-import com.roucoux.cairn.domain.model.PriceSource;
-import com.roucoux.cairn.domain.model.Quote;
-import com.roucoux.cairn.domain.model.event.PriceUpdated;
+import com.roucoux.cairn.domain.model.AssetClass;
+import com.roucoux.cairn.domain.model.event.RefreshCompleted;
+import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.port.out.PublishEventPort;
-import com.roucoux.cairn.events.PriceUpdatedEvent;
+import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.Topics;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.UUID;
+import java.util.Set;
 import org.apache.avro.specific.SpecificRecord;
 import org.apache.kafka.clients.producer.MockProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -33,24 +30,16 @@ class KafkaMessagingConfigTest {
     }
 
     @Test
-    void theWiredPublisherSendsTheRecordOnThePricesTopic() {
+    void theWiredPublisherSendsTheRecordOnThePortfolioTopic() {
         MockProducer<String, SpecificRecord> mockProducer = mockProducer();
-        UUID instrument = UUID.randomUUID();
         PublishEventPort port =
                 new KafkaMessagingConfig().publishEventPort(new KafkaTemplate<>(() -> mockProducer), "cairn-api");
 
-        port.publish(new PriceUpdated(new Quote(
-                instrument,
-                LocalDate.of(2026, 9, 23),
-                new BigDecimal("0.000000120000"),
-                "EUR",
-                PriceSource.COINGECKO,
-                Instant.parse("2026-09-23T13:45:02Z"))));
+        port.publish(new RefreshCompleted(Set.of(AssetClass.CRYPTO), 3, 0, RefreshTrigger.MANUAL));
 
         ProducerRecord<String, SpecificRecord> sent = mockProducer.history().getFirst();
-        assertThat(sent.topic()).isEqualTo(Topics.PRICES);
-        assertThat(sent.key()).isEqualTo(instrument.toString());
-        assertThat(((PriceUpdatedEvent) sent.value()).getPrice()).isEqualTo(new BigDecimal("0.000000120000"));
+        assertThat(sent.topic()).isEqualTo(Topics.PORTFOLIO);
+        assertThat(((RefreshCompletedEvent) sent.value()).getRefreshed()).isEqualTo(3);
     }
 
     private static MockProducer<String, SpecificRecord> mockProducer() {

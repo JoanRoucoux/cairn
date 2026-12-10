@@ -1,6 +1,5 @@
 package com.roucoux.cairn.kafka.config;
 
-import com.roucoux.cairn.events.PriceUpdatedEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import java.util.Map;
 import org.apache.avro.Schema;
@@ -22,7 +21,6 @@ public class SchemaRegistrar {
     }
 
     public void registerAll() {
-        register(PriceUpdatedEvent.getClassSchema());
         register(RefreshCompletedEvent.getClassSchema());
     }
 

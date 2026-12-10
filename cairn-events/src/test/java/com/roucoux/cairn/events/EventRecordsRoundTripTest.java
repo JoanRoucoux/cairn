@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.apache.avro.io.BinaryDecoder;
@@ -30,23 +28,6 @@ class EventRecordsRoundTripTest {
     @BeforeAll
     static void trustTheEventClasses() {
         TrustedEventClasses.register();
-    }
-
-    @Test
-    void aPriceUpdatedEventSurvivesBinaryEncoding() throws IOException {
-        PriceUpdatedEvent event = PriceUpdatedEvent.newBuilder()
-                .setMetadata(METADATA)
-                .setInstrumentId(UUID.fromString("11111111-1111-1111-1111-111111111111"))
-                .setAsOf(LocalDate.of(2026, 9, 24))
-                .setPrice(new BigDecimal("0.000000120000"))
-                .setCurrency("EUR")
-                .setPriceSource(PriceSource.COINGECKO)
-                .build();
-
-        PriceUpdatedEvent back = roundTrip(event, PriceUpdatedEvent.class);
-
-        assertThat(back).isEqualTo(event);
-        assertThat(back.getPrice().scale()).isEqualTo(12);
     }
 
     @Test

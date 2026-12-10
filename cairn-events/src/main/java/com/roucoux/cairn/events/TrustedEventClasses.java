@@ -9,7 +9,7 @@ public final class TrustedEventClasses {
     private TrustedEventClasses() {}
 
     public static synchronized void register() {
-        if (ClassSecurityValidator.getGlobal().isTrusted(PriceUpdatedEvent.class)) {
+        if (ClassSecurityValidator.getGlobal().isTrusted(RefreshCompletedEvent.class)) {
             return;
         }
         ClassSecurityValidator.setGlobal(ClassSecurityValidator.composite(

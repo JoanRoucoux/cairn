@@ -15,11 +15,6 @@ class TopicsConfig {
     private static final String RETENTION_MS = "604800000";
 
     @Bean
-    NewTopic pricesTopic() {
-        return topic(Topics.PRICES);
-    }
-
-    @Bean
     NewTopic portfolioTopic() {
         return topic(Topics.PORTFOLIO);
     }
