@@ -9,25 +9,18 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.roucoux.cairn.domain.model.AssetClass;
-import com.roucoux.cairn.domain.model.PriceSource;
-import com.roucoux.cairn.domain.model.Quote;
-import com.roucoux.cairn.domain.model.event.PriceUpdated;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
-import com.roucoux.cairn.events.PriceUpdatedEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.Topics;
 import com.roucoux.cairn.events.TrustedEventClasses;
 import io.apicurio.registry.serde.avro.AvroKafkaDeserializer;
 import io.apicurio.registry.serde.avro.AvroKafkaSerializer;
-import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -115,8 +108,7 @@ class KafkaEventPublisherIT {
         TrustedEventClasses.register();
         try (Admin admin =
                 Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()))) {
-            admin.createTopics(List.of(
-                            new NewTopic(Topics.PRICES, 1, (short) 1), new NewTopic(Topics.PORTFOLIO, 1, (short) 1)))
+            admin.createTopics(List.of(new NewTopic(Topics.PORTFOLIO, 1, (short) 1)))
                     .all()
                     .get();
         }
@@ -145,7 +137,12 @@ class KafkaEventPublisherIT {
                         "earliest"),
                 new StringDeserializer(),
                 new ByteArrayDeserializer());
-        consumer.subscribe(List.of(Topics.PRICES, Topics.PORTFOLIO));
+        consumer.subscribe(List.of(Topics.PORTFOLIO));
+        while (consumer.assignment().isEmpty()) {
+            consumer.poll(Duration.ofMillis(100));
+        }
+        consumer.seekToEnd(consumer.assignment());
+        consumer.assignment().forEach(consumer::position);
     }
 
     @AfterEach
@@ -157,33 +154,12 @@ class KafkaEventPublisherIT {
 
     @Test
     @Order(1)
-    void publishesAPriceUpdatedEventReadableWithTheRegistry() {
-        UUID instrument = UUID.randomUUID();
-        KafkaEventPublisher publisher = publisherFor(registryUrl(registry));
-
-        publisher.publish(priceUpdated(instrument));
-
-        ConsumerRecord<String, byte[]> record = pollMatching(Topics.PRICES, instrument.toString());
-        PriceUpdatedEvent event = (PriceUpdatedEvent) deserializer(registry).deserialize(Topics.PRICES, record.value());
-        assertThat(record.key()).isEqualTo(instrument.toString());
-        assertThat(event.getInstrumentId()).isEqualTo(instrument);
-        assertThat(event.getAsOf()).isEqualTo(LocalDate.of(2026, 10, 23));
-        assertThat(event.getPrice()).isEqualTo(new BigDecimal("0.000000120000"));
-        assertThat(event.getCurrency()).isEqualTo("EUR");
-        assertThat(event.getPriceSource()).isEqualTo(com.roucoux.cairn.events.PriceSource.COINGECKO);
-        assertThat(event.getMetadata().getSource()).isEqualTo(APPLICATION_NAME);
-        assertThat(event.getMetadata().getId()).isNotNull();
-        assertThat(event.getMetadata().getOccurredAt()).isNotNull();
-    }
-
-    @Test
-    @Order(2)
     void publishesARefreshCompletedEvent() {
         KafkaEventPublisher publisher = publisherFor(registryUrl(registry));
 
         publisher.publish(new RefreshCompleted(Set.of(AssetClass.ETF), 7, 1, RefreshTrigger.MANUAL));
 
-        ConsumerRecord<String, byte[]> record = pollMatching(Topics.PORTFOLIO, null);
+        ConsumerRecord<String, byte[]> record = pollNext(Topics.PORTFOLIO);
         RefreshCompletedEvent event =
                 (RefreshCompletedEvent) deserializer(registry).deserialize(Topics.PORTFOLIO, record.value());
         assertThat(record.key()).isNull();
@@ -194,23 +170,21 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(3)
+    @Order(2)
     void anUnregisteredSchemaIsLoggedAndSwallowed() {
-        UUID instrument = UUID.randomUUID();
         KafkaEventPublisher publisher = publisherFor(registryUrl(emptyRegistry));
 
-        assertThatCode(() -> publisher.publish(priceUpdated(instrument))).doesNotThrowAnyException();
+        assertThatCode(() -> publisher.publish(refreshCompleted(1))).doesNotThrowAnyException();
 
         assertThat(appender.list).hasSize(1);
         assertThat(appender.list.getFirst().getLevel()).isEqualTo(Level.WARN);
-        assertNothingOnTopic(Topics.PRICES, instrument.toString());
+        assertNothingOnTopic(Topics.PORTFOLIO);
     }
 
     @Test
-    @Order(4)
+    @Order(3)
     void aSchemaRegisteredWithOtherContentIsNeverUsed() throws Exception {
-        UUID instrument = UUID.randomUUID();
-        JsonNode other = JSON.readTree(PriceUpdatedEvent.getClassSchema().toString());
+        JsonNode other = JSON.readTree(RefreshCompletedEvent.getClassSchema().toString());
         ((ObjectNode) other)
                 .withArray("fields")
                 .addObject()
@@ -218,49 +192,47 @@ class KafkaEventPublisherIT {
                 .putArray("type")
                 .add("null")
                 .add("string");
-        register(emptyRegistry, "PriceUpdatedEvent", JSON.writeValueAsString(other));
+        register(emptyRegistry, "RefreshCompletedEvent", JSON.writeValueAsString(other));
         KafkaEventPublisher publisher = publisherFor(registryUrl(emptyRegistry));
 
-        assertThatCode(() -> publisher.publish(priceUpdated(instrument))).doesNotThrowAnyException();
+        assertThatCode(() -> publisher.publish(refreshCompleted(1))).doesNotThrowAnyException();
 
         assertThat(appender.list).hasSize(1);
         assertThat(appender.list.getFirst().getLevel()).isEqualTo(Level.WARN);
-        assertNothingOnTopic(Topics.PRICES, instrument.toString());
+        assertNothingOnTopic(Topics.PORTFOLIO);
+    }
+
+    @Test
+    @Order(4)
+    void aLaterPublishSucceedsWithoutRestart() throws Exception {
+        KafkaEventPublisher publisher = publisherFor(registryUrl(emptyRegistry));
+        publisher.publish(refreshCompleted(1));
+        assertThat(appender.list).hasSize(1);
+        assertThat(appender.list.getFirst().getLevel()).isEqualTo(Level.WARN);
+        assertNothingOnTopic(Topics.PORTFOLIO);
+        registerSchemas(emptyRegistry);
+
+        publisher.publish(refreshCompleted(2));
+
+        ConsumerRecord<String, byte[]> record = pollNext(Topics.PORTFOLIO);
+        RefreshCompletedEvent event =
+                (RefreshCompletedEvent) deserializer(emptyRegistry).deserialize(Topics.PORTFOLIO, record.value());
+        assertThat(event.getRefreshed()).isEqualTo(2);
     }
 
     @Test
     @Order(5)
-    void aLaterPublishSucceedsWithoutRestart() throws Exception {
-        UUID instrument = UUID.randomUUID();
-        KafkaEventPublisher publisher = publisherFor(registryUrl(emptyRegistry));
-        UUID missed = UUID.randomUUID();
-        publisher.publish(priceUpdated(missed));
-        assertThat(appender.list).hasSize(1);
-        assertThat(appender.list.getFirst().getLevel()).isEqualTo(Level.WARN);
-        assertNothingOnTopic(Topics.PRICES, missed.toString());
-        registerSchemas(emptyRegistry);
-
-        publisher.publish(priceUpdated(instrument));
-
-        ConsumerRecord<String, byte[]> record = pollMatching(Topics.PRICES, instrument.toString());
-        PriceUpdatedEvent event =
-                (PriceUpdatedEvent) deserializer(emptyRegistry).deserialize(Topics.PRICES, record.value());
-        assertThat(event.getInstrumentId()).isEqualTo(instrument);
-    }
-
-    @Test
-    @Order(6)
     void anUnreachableRegistryReturnsWithinThreeSeconds() {
         KafkaEventPublisher publisher = publisherFor(UNREACHABLE_REGISTRY);
 
-        assertTimeout(Duration.ofSeconds(3), () -> publisher.publish(priceUpdated(UUID.randomUUID())));
+        assertTimeout(Duration.ofSeconds(3), () -> publisher.publish(refreshCompleted(1)));
 
         assertThat(appender.list).hasSize(1);
         assertThat(appender.list).allSatisfy(line -> assertThat(line.getLevel()).isEqualTo(Level.WARN));
     }
 
     @Test
-    @Order(7)
+    @Order(6)
     void neverThrowsWhenTheBrokerIsUnreachableEvenAcrossSeveralEvents() {
         Map<String, Object> config = producerConfig(registryUrl(registry));
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "127.0.0.1:1");
@@ -285,56 +257,48 @@ class KafkaEventPublisherIT {
     }
 
     @Test
-    @Order(8)
+    @Order(7)
     void aRegistryOutageAfterAFirstPublishDoesNotSlowPublishing() {
-        UUID first = UUID.randomUUID();
-        UUID second = UUID.randomUUID();
         KafkaEventPublisher publisher = publisherFor(registryUrl(outageRegistry));
-        publisher.publish(priceUpdated(first));
-        pollMatching(Topics.PRICES, first.toString());
+        publisher.publish(refreshCompleted(1));
+        AvroKafkaDeserializer<SpecificRecord> reader = deserializer(outageRegistry);
+        reader.deserialize(Topics.PORTFOLIO, pollNext(Topics.PORTFOLIO).value());
         outageRegistry.stop();
 
-        assertTimeout(Duration.ofSeconds(3), () -> publisher.publish(priceUpdated(second)));
+        assertTimeout(Duration.ofSeconds(3), () -> publisher.publish(refreshCompleted(2)));
 
-        assertThat(pollMatching(Topics.PRICES, second.toString()).key()).isEqualTo(second.toString());
+        RefreshCompletedEvent second = (RefreshCompletedEvent)
+                reader.deserialize(Topics.PORTFOLIO, pollNext(Topics.PORTFOLIO).value());
+        assertThat(second.getRefreshed()).isEqualTo(2);
         assertThat(appender.list).isEmpty();
     }
 
     @Test
-    @Order(9)
+    @Order(8)
     void anExpiredCacheEntrySurvivesARegistryOutage() throws Exception {
-        UUID first = UUID.randomUUID();
-        UUID second = UUID.randomUUID();
         Map<String, Object> config = producerConfig(registryUrl(expiryRegistry));
         config.put("apicurio.registry.check-period-ms", 500);
         DefaultKafkaProducerFactory<String, SpecificRecord> factory = new DefaultKafkaProducerFactory<>(config);
         FACTORIES.add(factory);
         KafkaEventPublisher publisher = new KafkaEventPublisher(new KafkaTemplate<>(factory), APPLICATION_NAME);
         AvroKafkaDeserializer<SpecificRecord> reader = deserializer(expiryRegistry, true);
-        publisher.publish(priceUpdated(first));
-        reader.deserialize(
-                Topics.PRICES, pollMatching(Topics.PRICES, first.toString()).value());
+        publisher.publish(refreshCompleted(1));
+        reader.deserialize(Topics.PORTFOLIO, pollNext(Topics.PORTFOLIO).value());
         expiryRegistry.stop();
         Thread.sleep(1000);
 
         long start = System.nanoTime();
-        publisher.publish(priceUpdated(second));
+        publisher.publish(refreshCompleted(2));
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
-        ConsumerRecord<String, byte[]> record = pollMatching(Topics.PRICES, second.toString());
-        PriceUpdatedEvent event = (PriceUpdatedEvent) reader.deserialize(Topics.PRICES, record.value());
-        assertThat(event.getInstrumentId()).isEqualTo(second);
+        ConsumerRecord<String, byte[]> record = pollNext(Topics.PORTFOLIO);
+        RefreshCompletedEvent event = (RefreshCompletedEvent) reader.deserialize(Topics.PORTFOLIO, record.value());
+        assertThat(event.getRefreshed()).isEqualTo(2);
         assertThat(appender.list).isEmpty();
     }
 
-    private static PriceUpdated priceUpdated(UUID instrument) {
-        return new PriceUpdated(new Quote(
-                instrument,
-                LocalDate.of(2026, 10, 23),
-                new BigDecimal("0.000000120000"),
-                "EUR",
-                PriceSource.COINGECKO,
-                Instant.parse("2026-10-23T17:00:00Z")));
+    private static RefreshCompleted refreshCompleted(int refreshed) {
+        return new RefreshCompleted(Set.of(AssetClass.ETF), refreshed, 0, RefreshTrigger.MANUAL);
     }
 
     private static Map<String, Object> producerConfig(String registryUrl) {
@@ -383,10 +347,6 @@ class KafkaEventPublisherIT {
     private static void registerSchemas(GenericContainer<?> container) throws Exception {
         register(
                 container,
-                "PriceUpdatedEvent",
-                PriceUpdatedEvent.getClassSchema().toString());
-        register(
-                container,
                 "RefreshCompletedEvent",
                 RefreshCompletedEvent.getClassSchema().toString());
     }
@@ -408,15 +368,15 @@ class KafkaEventPublisherIT {
         assertThat(response.statusCode()).as(response.body()).isBetween(200, 299);
     }
 
-    private ConsumerRecord<String, byte[]> pollMatching(String topic, String key) {
-        return pollUntil(topic, record -> key == null ? record.key() == null : key.equals(record.key()), POLL_TIMEOUT);
+    private ConsumerRecord<String, byte[]> pollNext(String topic) {
+        return pollUntil(topic, record -> true, POLL_TIMEOUT);
     }
 
-    private void assertNothingOnTopic(String topic, String key) {
+    private void assertNothingOnTopic(String topic) {
         assertThatCode(() -> {
-                    ConsumerRecord<String, byte[]> record =
-                            pollUntil(topic, found -> key.equals(found.key()), Duration.ofSeconds(3));
-                    throw new AssertionError("unexpected record " + record.key());
+                    ConsumerRecord<String, byte[]> record = pollUntil(topic, found -> true, Duration.ofSeconds(3));
+                    throw new AssertionError("unexpected record at offset " + record.offset() + " with "
+                            + record.value().length + " bytes");
                 })
                 .isInstanceOf(NoRecord.class);
     }

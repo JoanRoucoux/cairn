@@ -103,7 +103,7 @@ nor the api container's logs may ever show it. Until the chat is linked, recaps 
 
 ## Reading the events
 
-Event payloads on `cairn.prices` and `cairn.portfolio` are Avro binary, so the broker's console
+Event payloads on `cairn.portfolio` are Avro binary, so the broker's console
 consumer prints unreadable values. Decode them with `kcat` through the registry's Confluent
 compatible API, from a throwaway container on the production network (`cairn_default`):
 
@@ -120,8 +120,10 @@ docker run --rm --network cairn_default curlimages/curl:8.11.1 -s \
   http://registry:8080/apis/registry/v3/groups/com.roucoux.cairn.events/artifacts
 ```
 
-Two artifacts are expected, `PriceUpdatedEvent` and `RefreshCompletedEvent`, registered by the
+One artifact is expected, `RefreshCompletedEvent`, registered by the
 worker at startup. The registry is not published on the host.
+
+One-off cleanup after the deploy that removed the per-quote events: delete the unused `cairn.prices` topic on the broker and the `PriceUpdatedEvent` artifact from the registry (group `com.roucoux.cairn.events`). The commands are given at deploy time, not scripted.
 
 ## Reading the logs
 

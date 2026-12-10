@@ -14,9 +14,6 @@ import java.util.Set;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
-import org.springframework.batch.core.listener.ChunkListener;
-import org.springframework.batch.core.listener.ItemWriteListener;
-import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
@@ -59,9 +56,7 @@ class RefreshQuotesJobConfig {
                 .faultTolerant()
                 .skipPolicy((failure, skipCount) -> failure instanceof RuntimeException)
                 .listener(skipListener)
-                .listener((ItemWriteListener<Quote>) announcementListener)
-                .listener((ChunkListener) announcementListener)
-                .listener((StepExecutionListener) announcementListener)
+                .listener(announcementListener)
                 .build();
     }
 

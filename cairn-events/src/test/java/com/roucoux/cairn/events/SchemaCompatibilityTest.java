@@ -14,16 +14,11 @@ class SchemaCompatibilityTest {
     @Test
     void everyCurrentSchemaReadsDataWrittenWithItsReleasedCopy() throws IOException {
         Schema.Parser parser = new Schema.Parser();
-        for (String name : new String[] {"EventMetadata", "AssetClass", "PriceSource", "RefreshTrigger"}) {
+        for (String name : new String[] {"EventMetadata", "AssetClass", "RefreshTrigger"}) {
             parse(parser, name);
         }
-        Schema releasedPrice = parse(parser, "PriceUpdatedEvent");
         Schema releasedRefresh = parse(parser, "RefreshCompletedEvent");
 
-        assertThat(SchemaCompatibility.checkReaderWriterCompatibility(PriceUpdatedEvent.getClassSchema(), releasedPrice)
-                        .getType())
-                .as("PriceUpdatedEvent")
-                .isEqualTo(SchemaCompatibilityType.COMPATIBLE);
         assertThat(SchemaCompatibility.checkReaderWriterCompatibility(
                                 RefreshCompletedEvent.getClassSchema(), releasedRefresh)
                         .getType())

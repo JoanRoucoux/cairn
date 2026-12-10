@@ -60,7 +60,6 @@
               <imports>
                 <import>${project.basedir}/src/main/avro/EventMetadata.avsc</import>
                 <import>${project.basedir}/src/main/avro/AssetClass.avsc</import>
-                <import>${project.basedir}/src/main/avro/PriceSource.avsc</import>
                 <import>${project.basedir}/src/main/avro/RefreshTrigger.avsc</import>
               </imports>
             </configuration>
@@ -92,8 +91,6 @@
           <excludes>
             <exclude>com/roucoux/cairn/events/AssetClass*</exclude>
             <exclude>com/roucoux/cairn/events/EventMetadata*</exclude>
-            <exclude>com/roucoux/cairn/events/PriceSource*</exclude>
-            <exclude>com/roucoux/cairn/events/PriceUpdatedEvent*</exclude>
             <exclude>com/roucoux/cairn/events/RefreshCompletedEvent*</exclude>
             <exclude>com/roucoux/cairn/events/RefreshTrigger*</exclude>
           </excludes>

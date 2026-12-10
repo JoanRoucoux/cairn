@@ -12,7 +12,7 @@ class TrustedEventClassesTest {
     void registerTrustsTheGeneratedEventClasses() {
         TrustedEventClasses.register();
 
-        assertThat(ClassSecurityValidator.getGlobal().isTrusted(PriceUpdatedEvent.class))
+        assertThat(ClassSecurityValidator.getGlobal().isTrusted(RefreshCompletedEvent.class))
                 .isTrue();
         assertThat(ClassSecurityValidator.getGlobal().isTrusted(EventMetadata.class))
                 .isTrue();
@@ -33,7 +33,7 @@ class TrustedEventClassesTest {
         TrustedEventClasses.register();
         TrustedEventClasses.register();
 
-        assertThat(ClassSecurityValidator.getGlobal().isTrusted(PriceUpdatedEvent.class))
+        assertThat(ClassSecurityValidator.getGlobal().isTrusted(RefreshCompletedEvent.class))
                 .isTrue();
         assertThat(ClassSecurityValidator.getGlobal().isTrusted(BigDecimal.class))
                 .isTrue();

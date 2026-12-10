@@ -7,7 +7,6 @@ import com.roucoux.cairn.domain.model.Instrument;
 import com.roucoux.cairn.domain.model.PriceSource;
 import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.model.event.DomainEvent;
-import com.roucoux.cairn.domain.model.event.PriceUpdated;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.port.in.AnnounceQuotesUseCase;
@@ -67,8 +66,6 @@ class QuoteDomainConfigTest {
 
         assertThat(saved).containsExactly(quote);
         assertThat(published)
-                .containsExactly(
-                        new PriceUpdated(quote),
-                        new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
+                .containsExactly(new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
     }
 }

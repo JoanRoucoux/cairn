@@ -1,7 +1,6 @@
 package com.roucoux.cairn.adapter.messaging.adapter;
 
 import com.roucoux.cairn.domain.model.event.DomainEvent;
-import com.roucoux.cairn.domain.model.event.PriceUpdated;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.port.out.PublishEventPort;
 import com.roucoux.cairn.events.EventMetadata;
@@ -34,11 +33,6 @@ public class KafkaEventPublisher implements PublishEventPort {
                     .setSource(source)
                     .build();
             switch (event) {
-                case PriceUpdated priceUpdated ->
-                    kafkaTemplate.send(
-                            Topics.PRICES,
-                            priceUpdated.quote().instrumentId().toString(),
-                            EventRecordMapper.toRecord(priceUpdated, metadata));
                 case RefreshCompleted refreshCompleted ->
                     kafkaTemplate.send(Topics.PORTFOLIO, null, EventRecordMapper.toRecord(refreshCompleted, metadata));
             }

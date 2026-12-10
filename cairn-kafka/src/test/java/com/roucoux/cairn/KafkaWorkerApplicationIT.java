@@ -86,15 +86,14 @@ class KafkaWorkerApplicationIT {
     }
 
     @Test
-    void declaresBothTopicsOnTheBroker() throws Exception {
+    void declaresThePortfolioTopicOnTheBroker() throws Exception {
         Set<String> topics = admin.listTopics().names().get(10, TimeUnit.SECONDS);
 
-        assertThat(topics).contains("cairn.prices", "cairn.portfolio");
+        assertThat(topics).contains("cairn.portfolio");
     }
 
     @Test
-    void registersBothSchemasOnStartup() throws Exception {
-        assertThat(versionCount("PriceUpdatedEvent")).isEqualTo(1);
+    void registersTheSchemaOnStartup() throws Exception {
         assertThat(versionCount("RefreshCompletedEvent")).isEqualTo(1);
     }
 
@@ -102,7 +101,6 @@ class KafkaWorkerApplicationIT {
     void aSecondRegistrationAddsNoVersion() throws Exception {
         schemaRegistrar.registerAll();
 
-        assertThat(versionCount("PriceUpdatedEvent")).isEqualTo(1);
         assertThat(versionCount("RefreshCompletedEvent")).isEqualTo(1);
     }
 

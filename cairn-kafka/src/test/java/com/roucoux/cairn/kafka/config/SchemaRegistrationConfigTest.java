@@ -7,7 +7,6 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import com.roucoux.cairn.events.PriceUpdatedEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -33,8 +32,7 @@ class SchemaRegistrationConfigTest {
     private final SchemaRegistrationConfig config = new SchemaRegistrationConfig();
 
     @Test
-    void registersBothEventSchemasByContentUnderTheEventsGroup() {
-        expect("PriceUpdatedEvent", PriceUpdatedEvent.getClassSchema().toString());
+    void registersTheEventSchemaByContentUnderTheEventsGroup() {
         expect("RefreshCompletedEvent", RefreshCompletedEvent.getClassSchema().toString());
 
         config.schemaRegistrar(builder.build()).registerAll();
@@ -44,7 +42,6 @@ class SchemaRegistrationConfigTest {
 
     @Test
     void theInitialisingSingletonRegistersOnStartup() {
-        expect("PriceUpdatedEvent", PriceUpdatedEvent.getClassSchema().toString());
         expect("RefreshCompletedEvent", RefreshCompletedEvent.getClassSchema().toString());
         SmartInitializingSingleton singleton = config.schemaRegistration(config.schemaRegistrar(builder.build()));
 
@@ -60,7 +57,7 @@ class SchemaRegistrationConfigTest {
 
         assertThatThrownBy(registrar::registerAll)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("PriceUpdatedEvent");
+                .hasMessageContaining("RefreshCompletedEvent");
     }
 
     @Test

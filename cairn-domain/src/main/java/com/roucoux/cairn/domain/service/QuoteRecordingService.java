@@ -12,7 +12,6 @@ import com.roucoux.cairn.domain.port.out.SaveQuotePort;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -36,7 +35,6 @@ public class QuoteRecordingService implements RecordManualQuoteUseCase {
                 .orElseThrow(() -> new NotFoundException("instrument", instrumentId));
         Quote quote = new Quote(instrumentId, asOf, price, instrument.currency(), PriceSource.MANUAL, Instant.now());
         saveQuote.upsert(quote);
-        announceQuotes.quotesSaved(List.of(quote));
         announceQuotes.refreshCompleted(Set.of(instrument.assetClass()), 1, 0, RefreshTrigger.MANUAL);
         return quote;
     }

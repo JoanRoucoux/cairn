@@ -60,7 +60,6 @@ public class QuoteRefreshService implements RefreshQuotesUseCase {
                 Quote quote = refresh(instrument);
                 saveQuote.upsert(quote);
                 refreshed++;
-                announce.quotesSaved(List.of(quote));
             } catch (RuntimeException failure) {
                 if (loadInstruments.findById(instrument.id()).isEmpty()) {
                     continue;

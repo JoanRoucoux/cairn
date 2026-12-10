@@ -20,7 +20,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -132,7 +131,7 @@ class QuoteRefreshServiceTest {
         RecordingFailurePort failures = new RecordingFailurePort();
         failures.failOnRecord = true;
         failures.failOnPurge = true;
-        RecordingAnnounceUseCase announce = new RecordingAnnounceUseCase(Map.of());
+        RecordingAnnounceUseCase announce = new RecordingAnnounceUseCase();
         QuoteRefreshService service = new QuoteRefreshService(
                 List.of(new FailingPort(PriceSource.YAHOO, ETF2.id())),
                 new StubLoadInstrumentsPort(List.of(ETF2, ETF)),
@@ -173,17 +172,14 @@ class QuoteRefreshServiceTest {
     }
 
     @Test
-    void announcesEachSavedQuoteThenTheEndOfTheRefresh() {
+    void announcesTheEndOfTheRefreshWithItsCounts() {
         Instrument aaa = new Instrument(
                 UUID.randomUUID(), "AAA", null, "EUR", AssetClass.ETF, PriceSource.YAHOO, "AAA.PA", null);
         Instrument bbb = new Instrument(
                 UUID.randomUUID(), "BBB", null, "EUR", AssetClass.ETF, PriceSource.YAHOO, "BBB.PA", null);
         Instrument ccc = new Instrument(
                 UUID.randomUUID(), "CCC", null, "EUR", AssetClass.ETF, PriceSource.YAHOO, "CCC.PA", null);
-        RecordingAnnounceUseCase announced = new RecordingAnnounceUseCase(Map.of(
-                aaa.id(), "AAA",
-                bbb.id(), "BBB",
-                ccc.id(), "CCC"));
+        RecordingAnnounceUseCase announced = new RecordingAnnounceUseCase();
         FetchQuotePort fetcher = new FailingPort(PriceSource.YAHOO, ccc.id());
         QuoteRefreshService service = new QuoteRefreshService(
                 List.of(fetcher),
@@ -194,16 +190,16 @@ class QuoteRefreshServiceTest {
 
         service.refreshAll(Set.of(AssetClass.ETF), RefreshTrigger.MANUAL);
 
-        assertThat(announced.events()).containsExactly("saved:AAA", "saved:BBB", "completed:2:1:MANUAL");
+        assertThat(announced.events()).containsExactly("completed:2:1:MANUAL");
     }
 
     @Test
-    void announcesAQuoteOnlyAfterItWasSaved() {
+    void doesNotCountAQuoteThatFailedToSave() {
         Instrument aaa = new Instrument(
                 UUID.randomUUID(), "AAA", null, "EUR", AssetClass.ETF, PriceSource.YAHOO, "AAA.PA", null);
         Instrument bbb = new Instrument(
                 UUID.randomUUID(), "BBB", null, "EUR", AssetClass.ETF, PriceSource.YAHOO, "BBB.PA", null);
-        RecordingAnnounceUseCase announced = new RecordingAnnounceUseCase(Map.of(aaa.id(), "AAA", bbb.id(), "BBB"));
+        RecordingAnnounceUseCase announced = new RecordingAnnounceUseCase();
         QuoteRefreshService service = new QuoteRefreshService(
                 List.of(new RecordingPort(PriceSource.YAHOO)),
                 new StubLoadInstrumentsPort(List.of(aaa, bbb)),
@@ -213,7 +209,7 @@ class QuoteRefreshServiceTest {
 
         service.refreshAll(Set.of(AssetClass.ETF), RefreshTrigger.MANUAL);
 
-        assertThat(announced.events()).containsExactly("saved:AAA", "completed:1:1:MANUAL");
+        assertThat(announced.events()).containsExactly("completed:1:1:MANUAL");
     }
 
     private static QuoteRefreshService service(List<FetchQuotePort> fetchers, List<Instrument> instruments) {
@@ -417,24 +413,11 @@ class QuoteRefreshServiceTest {
 
     private static final class NoOpAnnounceQuotesUseCase implements AnnounceQuotesUseCase {
         @Override
-        public void quotesSaved(List<Quote> quotes) {}
-
-        @Override
         public void refreshCompleted(Set<AssetClass> assetClasses, int refreshed, int failed, RefreshTrigger trigger) {}
     }
 
     private static final class RecordingAnnounceUseCase implements AnnounceQuotesUseCase {
-        private final Map<UUID, String> refsByInstrumentId;
         private final List<String> events = new ArrayList<>();
-
-        private RecordingAnnounceUseCase(Map<UUID, String> refsByInstrumentId) {
-            this.refsByInstrumentId = refsByInstrumentId;
-        }
-
-        @Override
-        public void quotesSaved(List<Quote> quotes) {
-            quotes.forEach(quote -> events.add("saved:" + refsByInstrumentId.get(quote.instrumentId())));
-        }
 
         @Override
         public void refreshCompleted(Set<AssetClass> assetClasses, int refreshed, int failed, RefreshTrigger trigger) {
