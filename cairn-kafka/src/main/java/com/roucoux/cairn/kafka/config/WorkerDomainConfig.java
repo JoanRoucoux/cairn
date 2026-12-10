@@ -105,11 +105,8 @@ class WorkerDomainConfig {
 
     @Bean
     RecordValuationUseCase recordValuationUseCase(
-            GetPortfolioUseCase getPortfolio,
-            GetPerformanceUseCase getPerformance,
-            SaveValuationPort saveValuation,
-            PublishEventPort publishEvent) {
-        return new ValuationService(getPortfolio, getPerformance, saveValuation, publishEvent);
+            GetPerformanceUseCase getPerformance, SaveValuationPort saveValuation, PublishEventPort publishEvent) {
+        return new ValuationService(getPerformance, saveValuation, publishEvent);
     }
 
     @Bean

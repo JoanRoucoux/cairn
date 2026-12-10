@@ -166,7 +166,6 @@ class WorkerDomainConfigTest {
         };
 
         RecordValuationUseCase recordValuation = config.recordValuationUseCase(
-                getPortfolio,
                 config.getPerformanceUseCase(getPortfolio, loadQuotes, CLOCK, ZoneId.of("Europe/Paris")),
                 saveValuation,
                 published::add);

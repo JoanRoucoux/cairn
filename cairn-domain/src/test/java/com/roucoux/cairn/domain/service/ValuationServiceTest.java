@@ -6,11 +6,10 @@ import com.roucoux.cairn.domain.model.IntradayValuation;
 import com.roucoux.cairn.domain.model.Money;
 import com.roucoux.cairn.domain.model.Performance;
 import com.roucoux.cairn.domain.model.PerformanceRange;
-import com.roucoux.cairn.domain.model.Portfolio;
-import com.roucoux.cairn.domain.model.ValuedHolding;
 import com.roucoux.cairn.domain.model.event.DomainEvent;
 import com.roucoux.cairn.domain.model.event.ValuationRecorded;
 import com.roucoux.cairn.domain.port.in.GetPerformanceUseCase;
+import com.roucoux.cairn.domain.port.out.PublishEventPort;
 import com.roucoux.cairn.domain.port.out.SaveValuationPort;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -22,17 +21,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class ValuationServiceTest {
-
-    private static final Portfolio PORTFOLIO = new Portfolio(
-            Money.eur(new BigDecimal("25950")),
-            Money.eur(new BigDecimal("125.50")),
-            Optional.empty(),
-            List.of(),
-            List.of(),
-            List.<ValuedHolding>of(),
-            0,
-            0,
-            0);
 
     @Test
     void writesAPointTruncatedToTheMinuteWithThePortfolioTotal() {
@@ -112,7 +100,7 @@ class ValuationServiceTest {
                 throw new UnsupportedOperationException();
             }
         };
-        ValuationService service = new ValuationService(() -> PORTFOLIO, getPerformance, noopSave(), published::add);
+        ValuationService service = new ValuationService(getPerformance, noopSave(), published::add);
 
         service.record(Instant.parse("2026-09-24T13:47:31Z"));
 
@@ -127,10 +115,33 @@ class ValuationServiceTest {
     }
 
     @Test
+    void theSavedTotalAndThePublishedTotalAreThePerformanceTotal() {
+        List<IntradayValuation> saved = new ArrayList<>();
+        List<DomainEvent> published = new ArrayList<>();
+        SaveValuationPort savePort = new SaveValuationPort() {
+            @Override
+            public void upsert(IntradayValuation valuation) {
+                saved.add(valuation);
+            }
+
+            @Override
+            public void deleteBefore(Instant cutoff) {}
+        };
+        Performance performance = performanceOf("120.5", Optional.empty());
+        ValuationService service = new ValuationService(stubbing(performance), savePort, published::add);
+
+        service.record(Instant.parse("2026-09-24T13:47:31Z"));
+
+        assertThat(saved.getFirst().totalEur()).isEqualTo(performance.total().amount());
+        assertThat(((ValuationRecorded) published.getFirst()).total())
+                .isEqualTo(performance.total().amount());
+    }
+
+    @Test
     void recordPublishesAnEmptyRatioWhenThePerformanceHasNone() {
         List<DomainEvent> published = new ArrayList<>();
-        ValuationService service = new ValuationService(
-                () -> PORTFOLIO, stubbing(performanceOf("0", Optional.empty())), noopSave(), published::add);
+        ValuationService service =
+                new ValuationService(stubbing(performanceOf("0", Optional.empty())), noopSave(), published::add);
 
         service.record(Instant.parse("2026-09-24T13:47:31Z"));
 
@@ -156,10 +167,8 @@ class ValuationServiceTest {
         assertThat(order).containsExactly("upsert", "publish");
     }
 
-    private static ValuationService serviceWith(
-            SaveValuationPort savePort, com.roucoux.cairn.domain.port.out.PublishEventPort publishEvent) {
-        return new ValuationService(
-                () -> PORTFOLIO, stubbing(performanceOf("1", Optional.empty())), savePort, publishEvent);
+    private static ValuationService serviceWith(SaveValuationPort savePort, PublishEventPort publishEvent) {
+        return new ValuationService(stubbing(performanceOf("1", Optional.empty())), savePort, publishEvent);
     }
 
     private static GetPerformanceUseCase stubbing(Performance performance) {
