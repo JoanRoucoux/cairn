@@ -16,6 +16,7 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 class IntradayHistoryServiceTest {
@@ -38,7 +39,7 @@ class IntradayHistoryServiceTest {
         LocalDate pastDay = LocalDate.of(2026, 9, 20);
         Instant recordedAt = pastDay.atStartOfDay(PARIS).plusHours(10).toInstant();
         LoadValuationsPort loadValuations =
-                (from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("108500")));
+                valuationsBetween((from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("108500"))));
         Clock clock = Clock.fixed(pastDay.plusDays(4).atStartOfDay(PARIS).toInstant(), PARIS);
         IntradayHistoryService service = new IntradayHistoryService(() -> PORTFOLIO, loadValuations, clock);
 
@@ -54,7 +55,7 @@ class IntradayHistoryServiceTest {
         Instant now = today.atStartOfDay(PARIS).plusHours(14).toInstant();
         Clock clock = Clock.fixed(now, PARIS);
         LoadValuationsPort loadValuations =
-                (from, to) -> List.of(new IntradayValuation(startOfDay, new BigDecimal("108000")));
+                valuationsBetween((from, to) -> List.of(new IntradayValuation(startOfDay, new BigDecimal("108000"))));
         IntradayHistoryService service = new IntradayHistoryService(() -> PORTFOLIO, loadValuations, clock);
 
         List<IntradayPoint> points = service.intraday(today, PARIS).points();
@@ -70,7 +71,7 @@ class IntradayHistoryServiceTest {
         LocalDate today = LocalDate.of(2026, 9, 24);
         Instant now = today.atStartOfDay(PARIS).plusHours(9).toInstant();
         Clock clock = Clock.fixed(now, PARIS);
-        LoadValuationsPort loadValuations = (from, to) -> List.of();
+        LoadValuationsPort loadValuations = valuationsBetween((from, to) -> List.of());
         IntradayHistoryService service = new IntradayHistoryService(() -> PORTFOLIO, loadValuations, clock);
 
         List<IntradayPoint> points = service.intraday(today, PARIS).points();
@@ -88,7 +89,7 @@ class IntradayHistoryServiceTest {
         Instant now = today.atStartOfDay(PARIS).plusHours(14).toInstant();
         Clock clock = Clock.fixed(now, PARIS);
         LoadValuationsPort loadValuations =
-                (from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("109200")));
+                valuationsBetween((from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("109200"))));
         IntradayHistoryService service = new IntradayHistoryService(() -> PORTFOLIO, loadValuations, clock);
 
         List<IntradayPoint> points = service.intraday(today, PARIS).points();
@@ -106,8 +107,8 @@ class IntradayHistoryServiceTest {
         Instant now = today.atStartOfDay(PARIS).plusHours(14).toInstant();
         Instant futureRecordedAt = now.plusSeconds(5);
         Clock clock = Clock.fixed(now, PARIS);
-        LoadValuationsPort loadValuations =
-                (from, to) -> List.of(new IntradayValuation(futureRecordedAt, new BigDecimal("111000")));
+        LoadValuationsPort loadValuations = valuationsBetween(
+                (from, to) -> List.of(new IntradayValuation(futureRecordedAt, new BigDecimal("111000"))));
         IntradayHistoryService service = new IntradayHistoryService(() -> PORTFOLIO, loadValuations, clock);
 
         List<IntradayPoint> points = service.intraday(today, PARIS).points();
@@ -120,8 +121,23 @@ class IntradayHistoryServiceTest {
     void intradayReturnsTheDateItWasGiven() {
         LocalDate pastDay = LocalDate.of(2026, 9, 20);
         Clock clock = Clock.fixed(pastDay.plusDays(4).atStartOfDay(PARIS).toInstant(), PARIS);
-        IntradayHistoryService service = new IntradayHistoryService(() -> PORTFOLIO, (from, to) -> List.of(), clock);
+        IntradayHistoryService service =
+                new IntradayHistoryService(() -> PORTFOLIO, valuationsBetween((from, to) -> List.of()), clock);
 
         assertThat(service.intraday(pastDay, PARIS).date()).isEqualTo(pastDay);
+    }
+
+    private static LoadValuationsPort valuationsBetween(BiFunction<Instant, Instant, List<IntradayValuation>> between) {
+        return new LoadValuationsPort() {
+            @Override
+            public List<IntradayValuation> findBetween(Instant from, Instant to) {
+                return between.apply(from, to);
+            }
+
+            @Override
+            public Optional<IntradayValuation> findHighestBefore(Instant before) {
+                return Optional.empty();
+            }
+        };
     }
 }
