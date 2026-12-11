@@ -9,6 +9,7 @@ import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
 import com.roucoux.cairn.domain.model.event.DayMoveAlert;
 import com.roucoux.cairn.domain.model.event.DomainEvent;
 import com.roucoux.cairn.domain.model.event.DrawdownAlert;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.ValuationRecorded;
 import com.roucoux.cairn.domain.port.out.AlertStatePort;
 import com.roucoux.cairn.domain.port.out.LoadSnapshotsPort;
@@ -84,11 +85,13 @@ class AlertServiceTest {
     private final AlertService service = new AlertService(statePort, snapshots, valuations, publisher, PARIS);
 
     private static AlertState seeded(BigDecimal peak, LocalDate day) {
-        return new AlertState(T0.minus(1, ChronoUnit.HOURS), peak, T0.minus(2, ChronoUnit.DAYS), 0, null, day, 0, 0);
+        return new AlertState(
+                T0.minus(1, ChronoUnit.HOURS), peak, T0.minus(2, ChronoUnit.DAYS), 0, null, day, 0, 0, null);
     }
 
     private static AlertState seededOn(LocalDate day) {
-        return new AlertState(day.atStartOfDay(PARIS).toInstant(), new BigDecimal("100000"), T0, 0, null, day, 0, 0);
+        return new AlertState(
+                day.atStartOfDay(PARIS).toInstant(), new BigDecimal("100000"), T0, 0, null, day, 0, 0, null);
     }
 
     private static ValuationRecorded event(Instant at, String total, String ratio) {
@@ -103,6 +106,93 @@ class AlertServiceTest {
 
     private void withState() {
         state = seeded(new BigDecimal("100000"), TODAY);
+    }
+
+    @Test
+    void anAdjustmentShiftsThePeakKeepingItsDate() {
+        withState();
+        Instant peakAt = state.peakAt();
+
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+
+        assertThat(state.peak()).isEqualByComparingTo("103000");
+        assertThat(state.peakAt()).isEqualTo(peakAt);
+        assertThat(state.lastAdjustedAt()).isEqualTo(minutes(5));
+    }
+
+    @Test
+    void aRedeliveredAdjustmentIsIgnored() {
+        withState();
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+        journal.clear();
+
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+        service.adjust(new PortfolioAdjusted(minutes(4), new BigDecimal("500")));
+
+        assertThat(journal).isEmpty();
+        assertThat(state.peak()).isEqualByComparingTo("103000");
+    }
+
+    @Test
+    void anAdjustmentBeforeAnyStateIsIgnored() {
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+
+        assertThat(state).isNull();
+        assertThat(journal).isEmpty();
+    }
+
+    @Test
+    void aDepositNoLongerFiresAnAllTimeHigh() {
+        withState();
+
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+        service.evaluate(event(minutes(15), "102500", null));
+
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void aWithdrawalNoLongerFiresADrawdown() {
+        withState();
+
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("-8000")));
+        service.evaluate(event(minutes(15), "92000", null));
+
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void anAdjustmentSendsNothingAndLeavesTheTiers() {
+        state = new AlertState(
+                T0.minus(1, ChronoUnit.HOURS),
+                new BigDecimal("100000"),
+                T0.minus(2, ChronoUnit.DAYS),
+                2,
+                TODAY,
+                TODAY,
+                1,
+                3,
+                null);
+
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("1000")));
+
+        assertThat(published).isEmpty();
+        assertThat(state.lastEvaluatedAt()).isEqualTo(T0.minus(1, ChronoUnit.HOURS));
+        assertThat(state.drawdownTier()).isEqualTo(2);
+        assertThat(state.recordNotifiedOn()).isEqualTo(TODAY);
+        assertThat(state.day()).isEqualTo(TODAY);
+        assertThat(state.dayUpTier()).isEqualTo(1);
+        assertThat(state.dayDownTier()).isEqualTo(3);
+    }
+
+    @Test
+    void aNonPositivePeakSkipsTheDrawdown() {
+        withState();
+        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("-100000")));
+
+        service.evaluate(event(minutes(15), "-500", null));
+
+        assertThat(published).isEmpty();
     }
 
     @Test

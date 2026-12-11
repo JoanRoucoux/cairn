@@ -3,10 +3,12 @@ package com.roucoux.cairn.kafka.consumer;
 import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
 import com.roucoux.cairn.domain.model.event.DayMoveAlert;
 import com.roucoux.cairn.domain.model.event.DrawdownAlert;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.ValuationRecorded;
 import com.roucoux.cairn.events.AllTimeHighAlertEvent;
 import com.roucoux.cairn.events.DayMoveAlertEvent;
 import com.roucoux.cairn.events.DrawdownAlertEvent;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
 import com.roucoux.cairn.events.ValuationRecordedEvent;
 import java.util.Optional;
 
@@ -17,6 +19,10 @@ final class AlertEventMapper {
     static ValuationRecorded toDomain(ValuationRecordedEvent event) {
         return new ValuationRecorded(
                 event.getAt(), event.getTotal(), event.getDayChange(), Optional.ofNullable(event.getDayChangeRatio()));
+    }
+
+    static PortfolioAdjusted toDomain(PortfolioAdjustedEvent event) {
+        return new PortfolioAdjusted(event.getAt(), event.getDelta());
     }
 
     static DayMoveAlert toDomain(DayMoveAlertEvent event) {
