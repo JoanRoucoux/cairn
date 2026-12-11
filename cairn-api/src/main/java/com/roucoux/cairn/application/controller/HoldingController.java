@@ -6,7 +6,6 @@ import com.roucoux.cairn.domain.model.AssetClass;
 import com.roucoux.cairn.domain.model.Holding;
 import com.roucoux.cairn.domain.model.NewInstrument;
 import com.roucoux.cairn.domain.model.PriceSource;
-import com.roucoux.cairn.domain.port.in.ManageHoldingUseCase;
 import com.roucoux.cairn.domain.port.in.ValueHoldingUseCase;
 import com.roucoux.cairn.domain.port.out.LoadHoldingsPort;
 import com.roucoux.cairn.generated.api.HoldingApi;
@@ -26,19 +25,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class HoldingController implements HoldingApi {
 
-    private final ManageHoldingUseCase manageHolding;
     private final HoldingTransaction holdingTransaction;
     private final LoadHoldingsPort loadHoldings;
     private final ValueHoldingUseCase valueHolding;
     private final HoldingRestMapper mapper;
 
     HoldingController(
-            ManageHoldingUseCase manageHolding,
             HoldingTransaction holdingTransaction,
             LoadHoldingsPort loadHoldings,
             ValueHoldingUseCase valueHolding,
             HoldingRestMapper mapper) {
-        this.manageHolding = manageHolding;
         this.holdingTransaction = holdingTransaction;
         this.loadHoldings = loadHoldings;
         this.valueHolding = valueHolding;
@@ -61,8 +57,8 @@ class HoldingController implements HoldingApi {
 
     @Override
     public ResponseEntity<HoldingResponse> updateHolding(UUID id, UpdateHoldingRequest updateHoldingRequest) {
-        Holding holding =
-                manageHolding.update(id, updateHoldingRequest.getQuantity(), updateHoldingRequest.getAverageCost());
+        Holding holding = holdingTransaction.update(
+                id, updateHoldingRequest.getQuantity(), updateHoldingRequest.getAverageCost());
         return ResponseEntity.ok(toResponse(holding));
     }
 
@@ -74,7 +70,7 @@ class HoldingController implements HoldingApi {
 
     @Override
     public ResponseEntity<HoldingResponse> buyHolding(UUID id, BuyHoldingRequest buyHoldingRequest) {
-        Holding holding = manageHolding.buy(id, buyHoldingRequest.getQuantity(), buyHoldingRequest.getUnitPrice());
+        Holding holding = holdingTransaction.buy(id, buyHoldingRequest.getQuantity(), buyHoldingRequest.getUnitPrice());
         return ResponseEntity.ok(toResponse(holding));
     }
 

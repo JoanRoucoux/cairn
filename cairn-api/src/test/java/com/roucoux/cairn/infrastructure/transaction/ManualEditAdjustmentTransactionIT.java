@@ -1,0 +1,234 @@
+package com.roucoux.cairn.infrastructure.transaction;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
+
+import com.roucoux.cairn.domain.exception.business.AccountNotEmptyException;
+import com.roucoux.cairn.domain.model.Account;
+import com.roucoux.cairn.domain.model.AccountType;
+import com.roucoux.cairn.domain.model.AssetClass;
+import com.roucoux.cairn.domain.model.Holding;
+import com.roucoux.cairn.domain.model.ImportRow;
+import com.roucoux.cairn.domain.model.InstrumentCandidate;
+import com.roucoux.cairn.domain.model.NewInstrument;
+import com.roucoux.cairn.domain.model.PriceSource;
+import com.roucoux.cairn.domain.port.in.ManageAccountUseCase;
+import com.roucoux.cairn.domain.port.in.RecordManualQuoteUseCase;
+import com.roucoux.cairn.domain.port.in.ResolveInstrumentUseCase;
+import com.roucoux.cairn.domain.port.out.SaveHoldingPort;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import org.apache.avro.specific.SpecificRecord;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@Import(ManualEditAdjustmentTransactionIT.FailingHoldingSave.class)
+@TestPropertySource(
+        properties = {
+            "spring.liquibase.change-log=classpath:db/changelog/changelog-master.xml",
+            "app.security.password=test-password"
+        })
+@Testcontainers
+class ManualEditAdjustmentTransactionIT {
+
+    static volatile boolean failHoldingSave;
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17");
+
+    @MockitoBean
+    private KafkaTemplate<String, SpecificRecord> kafkaTemplate;
+
+    @Autowired
+    private ManageAccountUseCase manageAccount;
+
+    @Autowired
+    private RecordManualQuoteUseCase recordManualQuote;
+
+    @Autowired
+    private CashBalanceTransaction cashBalance;
+
+    @Autowired
+    private HoldingTransaction holdingTransaction;
+
+    @Autowired
+    private AccountDeletionTransaction accountDeletion;
+
+    @Autowired
+    private PortfolioImportTransaction portfolioImport;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void reset() {
+        failHoldingSave = false;
+        clearInvocations(kafkaTemplate);
+    }
+
+    @Test
+    void settingACashBalanceSendsTheDifferenceAfterCommit() {
+        Account account = manageAccount.create("Northwind Livret", AccountType.SAVINGS, "Northwind Bank");
+        cashBalance.run(account.id(), new BigDecimal("1000"));
+        clearInvocations(kafkaTemplate);
+
+        cashBalance.run(account.id(), new BigDecimal("1500"));
+
+        assertThat(adjustments())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("500"));
+    }
+
+    @Test
+    void buyingSendsTheQuantityTimesTheCurrentQuote() {
+        Account account = manageAccount.create("Contoso Broker", AccountType.CTO, "Contoso Bank");
+        Holding holding = holdingTransaction.createWithNewInstrument(
+                account.id(),
+                new NewInstrument(
+                        "Woodgrove Notes", AssetClass.BOND, PriceSource.MANUAL, null, null, null, new BigDecimal("20")),
+                new BigDecimal("10"),
+                new BigDecimal("18"));
+        clearInvocations(kafkaTemplate);
+
+        holdingTransaction.buy(holding.id(), new BigDecimal("5"), new BigDecimal("18"));
+
+        assertThat(adjustments())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("100"));
+    }
+
+    @Test
+    void deletingANonEmptyAccountSendsNothing() {
+        Account account = manageAccount.create("Woodgrove Compte", AccountType.CTO, "Woodgrove Bank");
+        holdingTransaction.createWithNewInstrument(
+                account.id(),
+                new NewInstrument(
+                        "Woodgrove Bonds", AssetClass.BOND, PriceSource.MANUAL, null, null, null, new BigDecimal("20")),
+                new BigDecimal("10"),
+                new BigDecimal("18"));
+        clearInvocations(kafkaTemplate);
+
+        assertThatThrownBy(() -> accountDeletion.run(account.id())).isInstanceOf(AccountNotEmptyException.class);
+
+        assertThat(adjustments()).isEmpty();
+    }
+
+    @Test
+    void anImportFailingInsideApplySendsNothing() {
+        failHoldingSave = true;
+
+        assertThatThrownBy(() -> portfolioImport.run(List.of(new ImportRow(
+                        "Northwind Import",
+                        AccountType.PEA,
+                        "Northwind Bank",
+                        "Contoso Tracker",
+                        "CTT.PA",
+                        new BigDecimal("10"),
+                        new BigDecimal("5")))))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(adjustments()).isEmpty();
+        assertThat(jdbc.queryForObject("select count(*) from accounts where name = 'Northwind Import'", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void aManualQuoteAndAnAccountCreationSendNoAdjustment() {
+        Account account = manageAccount.create("Contoso Quotes", AccountType.CTO, "Contoso Bank");
+        Holding holding = holdingTransaction.createWithNewInstrument(
+                account.id(),
+                new NewInstrument(
+                        "Woodgrove Fund", AssetClass.FUND, PriceSource.MANUAL, null, null, null, new BigDecimal("10")),
+                new BigDecimal("10"),
+                new BigDecimal("10"));
+        clearInvocations(kafkaTemplate);
+
+        manageAccount.create("Northwind Empty", AccountType.SAVINGS, "Northwind Bank");
+        recordManualQuote.record(holding.instrumentId(), LocalDate.now(), new BigDecimal("12"));
+
+        assertThat(adjustments()).isEmpty();
+    }
+
+    private List<PortfolioAdjustedEvent> adjustments() {
+        ArgumentCaptor<SpecificRecord> records = ArgumentCaptor.forClass(SpecificRecord.class);
+        verify(kafkaTemplate, atLeast(0)).send(anyString(), any(), records.capture());
+        return records.getAllValues().stream()
+                .filter(PortfolioAdjustedEvent.class::isInstance)
+                .map(PortfolioAdjustedEvent.class::cast)
+                .toList();
+    }
+
+    @TestConfiguration
+    static class FailingHoldingSave {
+
+        @Bean
+        static BeanPostProcessor failingSaveHolding() {
+            return new BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String beanName) {
+                    if (!(bean instanceof SaveHoldingPort)) {
+                        return bean;
+                    }
+                    return Proxy.newProxyInstance(
+                            bean.getClass().getClassLoader(),
+                            org.springframework.util.ClassUtils.getAllInterfaces(bean),
+                            (proxy, method, args) -> {
+                                try {
+                                    Object result = method.invoke(bean, args);
+                                    if (failHoldingSave
+                                            && method.getName().equals("save")
+                                            && args[0] instanceof Holding) {
+                                        throw new IllegalStateException("write failed");
+                                    }
+                                    return result;
+                                } catch (InvocationTargetException failure) {
+                                    throw failure.getCause();
+                                }
+                            });
+                }
+            };
+        }
+
+        @Bean
+        @Primary
+        ResolveInstrumentUseCase contosoResolver() {
+            return query -> List.of(new InstrumentCandidate(
+                    "Contoso Tracker",
+                    PriceSource.YAHOO,
+                    "CTT.PA",
+                    AssetClass.ETF,
+                    "Paris",
+                    null,
+                    "CTT",
+                    new BigDecimal("12"),
+                    "EUR"));
+        }
+    }
+}

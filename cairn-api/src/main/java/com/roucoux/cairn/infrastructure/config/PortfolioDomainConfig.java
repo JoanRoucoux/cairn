@@ -9,11 +9,13 @@ import com.roucoux.cairn.domain.port.out.LoadAccountsPort;
 import com.roucoux.cairn.domain.port.out.LoadHoldingsPort;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
 import com.roucoux.cairn.domain.port.out.LoadQuotesPort;
+import com.roucoux.cairn.domain.port.out.PublishEventPort;
 import com.roucoux.cairn.domain.port.out.SaveAccountPort;
 import com.roucoux.cairn.domain.port.out.SaveHoldingPort;
 import com.roucoux.cairn.domain.port.out.SaveInstrumentPort;
 import com.roucoux.cairn.domain.service.AllocationService;
 import com.roucoux.cairn.domain.service.PerformanceService;
+import com.roucoux.cairn.domain.service.PortfolioAdjustmentService;
 import com.roucoux.cairn.domain.service.PortfolioImportService;
 import com.roucoux.cairn.domain.service.PortfolioService;
 import java.time.Clock;
@@ -60,6 +62,12 @@ class PortfolioDomainConfig {
     GetPerformanceUseCase getPerformanceUseCase(
             GetPortfolioUseCase getPortfolio, LoadQuotesPort loadQuotes, Clock clock, ZoneId zone) {
         return new PerformanceService(getPortfolio, loadQuotes, clock, zone);
+    }
+
+    @Bean
+    PortfolioAdjustmentService portfolioAdjustmentService(
+            GetPortfolioUseCase getPortfolio, PublishEventPort publishEvent, Clock clock) {
+        return new PortfolioAdjustmentService(getPortfolio, publishEvent, clock);
     }
 
     @Bean

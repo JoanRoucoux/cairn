@@ -65,6 +65,7 @@ class KafkaEventPublisherTest {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.clearSynchronization();
         }
+        TransactionSynchronizationManager.setActualTransactionActive(false);
         logger.detachAppender(appender);
         logger.setAdditive(true);
     }
@@ -186,6 +187,7 @@ class KafkaEventPublisherTest {
         KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
         KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
 
         publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
 
@@ -196,10 +198,25 @@ class KafkaEventPublisherTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void sendsImmediatelyWhenSynchronizationIsActiveWithoutAnActualTransaction() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(false);
+
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
+
+        verify(template).send(eq(Topics.PORTFOLIO), isNull(), any(SpecificRecord.class));
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void sendsNothingWhenTheTransactionRollsBack() {
         KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
         KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
 
         publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
         TransactionSynchronizationManager.getSynchronizations()
@@ -217,6 +234,7 @@ class KafkaEventPublisherTest {
                 .thenThrow(new IllegalStateException("registry down"));
         KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
 
         publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
 

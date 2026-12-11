@@ -31,7 +31,6 @@ import com.roucoux.cairn.domain.model.NewInstrument;
 import com.roucoux.cairn.domain.model.PriceSource;
 import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.model.ValuedHolding;
-import com.roucoux.cairn.domain.port.in.ManageHoldingUseCase;
 import com.roucoux.cairn.domain.port.in.ValueHoldingUseCase;
 import com.roucoux.cairn.domain.port.out.LoadHoldingsPort;
 import com.roucoux.cairn.infrastructure.auth.WebAuthnConfig;
@@ -71,9 +70,6 @@ class HoldingControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
-
-    @MockitoBean
-    private ManageHoldingUseCase manageHolding;
 
     @MockitoBean
     private HoldingTransaction holdingTransaction;
@@ -331,7 +327,7 @@ class HoldingControllerTest {
                 new BigDecimal("540"),
                 new BigDecimal("24.488888888889"),
                 Instant.EPOCH);
-        when(manageHolding.buy(id, new BigDecimal("40"), new BigDecimal("29.10")))
+        when(holdingTransaction.buy(id, new BigDecimal("40"), new BigDecimal("29.10")))
                 .thenReturn(bought);
 
         mockMvc.perform(post("/holdings/{id}/buy", id)

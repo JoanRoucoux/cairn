@@ -7,13 +7,18 @@ import static org.mockito.Mockito.when;
 
 import com.roucoux.cairn.domain.model.AssetClass;
 import com.roucoux.cairn.domain.model.Holding;
+import com.roucoux.cairn.domain.model.Money;
 import com.roucoux.cairn.domain.model.NewInstrument;
+import com.roucoux.cairn.domain.model.Portfolio;
 import com.roucoux.cairn.domain.model.PriceSource;
 import com.roucoux.cairn.domain.port.in.ManageHoldingUseCase;
+import com.roucoux.cairn.domain.service.PortfolioAdjustmentService;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -25,7 +30,12 @@ class HoldingTransactionTest {
     private static final UUID INSTRUMENT_ID = UUID.randomUUID();
 
     private final ManageHoldingUseCase manageHolding = mock(ManageHoldingUseCase.class);
-    private final HoldingTransaction transaction = new HoldingTransaction(manageHolding);
+    private final PortfolioAdjustmentService adjustments = new PortfolioAdjustmentService(
+            () -> new Portfolio(
+                    Money.zeroEur(), Money.zeroEur(), Optional.empty(), List.of(), List.of(), List.of(), 0, 0, 0),
+            event -> {},
+            Clock.systemUTC());
+    private final HoldingTransaction transaction = new HoldingTransaction(manageHolding, adjustments);
 
     @Test
     void createsOnAnExistingInstrumentThroughTheUseCase() {
@@ -63,6 +73,27 @@ class HoldingTransactionTest {
         when(manageHolding.sell(INSTRUMENT_ID, BigDecimal.ONE)).thenReturn(Optional.empty());
 
         assertThat(transaction.sell(INSTRUMENT_ID, BigDecimal.ONE)).isEmpty();
+    }
+
+    @Test
+    void updatesThroughTheUseCase() {
+        Holding holding = new Holding(
+                UUID.randomUUID(), ACCOUNT_ID, INSTRUMENT_ID, BigDecimal.TEN, BigDecimal.ONE, Instant.EPOCH);
+        when(manageHolding.update(INSTRUMENT_ID, BigDecimal.TEN, BigDecimal.ONE))
+                .thenReturn(holding);
+
+        assertThat(transaction.update(INSTRUMENT_ID, BigDecimal.TEN, BigDecimal.ONE))
+                .isSameAs(holding);
+    }
+
+    @Test
+    void buysThroughTheUseCase() {
+        Holding holding = new Holding(
+                UUID.randomUUID(), ACCOUNT_ID, INSTRUMENT_ID, BigDecimal.TEN, BigDecimal.ONE, Instant.EPOCH);
+        when(manageHolding.buy(INSTRUMENT_ID, BigDecimal.TEN, BigDecimal.ONE)).thenReturn(holding);
+
+        assertThat(transaction.buy(INSTRUMENT_ID, BigDecimal.TEN, BigDecimal.ONE))
+                .isSameAs(holding);
     }
 
     @Test
