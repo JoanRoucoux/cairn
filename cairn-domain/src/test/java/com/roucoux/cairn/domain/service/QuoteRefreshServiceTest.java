@@ -118,6 +118,24 @@ class QuoteRefreshServiceTest {
     }
 
     @Test
+    void publishesTheAdjustmentOfAFirstQuoteBeforeTheRefreshAnnouncement() {
+        List<String> sequence = new ArrayList<>();
+        AnnounceQuotesUseCase announce = (classes, refreshed, failed, trigger) -> sequence.add("completed");
+        QuoteRefreshService service = new QuoteRefreshService(
+                List.of(new RecordingPort(PriceSource.YAHOO)),
+                new StubLoadInstrumentsPort(List.of(ETF)),
+                QuoteSavingFixtures.neverQuoted(
+                        new NoOpSaveQuotePort(),
+                        event -> sequence.add(event.getClass().getSimpleName())),
+                new RecordingFailurePort(),
+                announce);
+
+        service.refreshAll(Set.of(AssetClass.ETF), RefreshTrigger.MANUAL);
+
+        assertThat(sequence).containsExactly("PortfolioAdjusted", "completed");
+    }
+
+    @Test
     void doesNotPurgeWhenNothingFailed() {
         RecordingFailurePort failures = new RecordingFailurePort();
 

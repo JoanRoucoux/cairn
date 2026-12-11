@@ -9,6 +9,7 @@ import com.roucoux.cairn.domain.model.Instrument;
 import com.roucoux.cairn.domain.model.PriceSource;
 import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.model.event.DomainEvent;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
@@ -62,6 +63,21 @@ class QuoteRecordingServiceTest {
         assertThat(calls).containsExactly("save", "publish");
         assertThat(published)
                 .containsExactly(new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
+    }
+
+    @Test
+    void publishesTheAdjustmentOfAFirstQuoteBeforeTheManualRefresh() {
+        QuoteRecordingService service = new QuoteRecordingService(
+                new StubLoadInstrumentsPort(List.of(LIVRET_A)),
+                QuoteSavingFixtures.neverQuoted(saveQuote, published::add),
+                announcements);
+
+        service.record(LIVRET_A.id(), LocalDate.of(2026, 8, 20), new BigDecimal("57.48"));
+
+        assertThat(published).hasSize(2);
+        assertThat(published.get(0)).isInstanceOf(PortfolioAdjusted.class);
+        assertThat(published.get(1))
+                .isEqualTo(new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
     }
 
     @Test

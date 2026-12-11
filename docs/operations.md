@@ -117,9 +117,15 @@ measures the net worth before and after the edit and, once it has committed, pub
 peak by (total before + change) / total before, so the drawdown ratio is kept (a flat addition
 would turn a 3 percent drawdown into a 5 percent one after a large withdrawal); with a total
 before of zero or less it adds the change. `peak_at` is unchanged, `last_adjusted_at` is set, and an
-event not after `last_adjusted_at` is ignored as a redelivery. Accepted limits:
+event not after `last_adjusted_at` is ignored as a redelivery. A first quote (a title with no quote yet,
+from a search or an import) is an adjustment too: the worker, the batch jobs and a manual quote save it
+through `QuoteSavingService`, which measures the net worth around that save and publishes the
+`PortfolioAdjusted` before the refresh event that triggers the next valuation. Accepted limits:
 
-- A first quote (a title with no quote yet, from a search or an import) is an adjustment too: the worker, the batch jobs and a manual quote save it through `QuoteSavingService`, which measures the net worth around that save and publishes the `PortfolioAdjusted` before the refresh event that triggers the next valuation.
+- A backfill run by hand stamps its adjustment when the chunk measures it but sends it at the chunk
+  commit, so an adjustment published in between with a later time makes the backfill's one be ignored
+  as a redelivery. Fix any wrong peak with the `update alert_state` recipe below.
+
 - A valuation in flight around an edit can be evaluated against the shifted peak, within a window of
   milliseconds. The fix for any wrong peak is the `update alert_state` recipe below.
 - The peak taken before the deploy of this feature came from raw history, so edits made before it

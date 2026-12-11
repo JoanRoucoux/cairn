@@ -87,9 +87,9 @@ class QuoteDomainConfigTest {
                 .record(LIVRET_A.id(), LocalDate.of(2026, 8, 20), new BigDecimal("57.48"));
 
         assertThat(saved).containsExactly(quote);
-        assertThat(published)
-                .hasSize(2)
-                .anySatisfy(event -> assertThat(event).isInstanceOf(PortfolioAdjusted.class))
-                .contains(new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
+        assertThat(published).hasSize(2);
+        assertThat(published.get(0)).isInstanceOf(PortfolioAdjusted.class);
+        assertThat(published.get(1))
+                .isEqualTo(new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
     }
 }
