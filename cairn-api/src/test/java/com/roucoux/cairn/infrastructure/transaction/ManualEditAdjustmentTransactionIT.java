@@ -195,6 +195,102 @@ class ManualEditAdjustmentTransactionIT {
         assertThat(adjustments()).isEmpty();
     }
 
+    @Test
+    void creatingALineOnAnExistingTitleSendsQuantityTimesQuote() {
+        Account first = manageAccount.create("Northwind Titres", AccountType.CTO, "Northwind Bank");
+        Holding existing = holdingTransaction.createWithNewInstrument(
+                first.id(), manualNotes("Woodgrove Create"), new BigDecimal("10"), new BigDecimal("18"));
+        Account second = manageAccount.create("Contoso Titres", AccountType.CTO, "Contoso Bank");
+        forgetSends();
+
+        holdingTransaction.create(second.id(), existing.instrumentId(), new BigDecimal("4"), new BigDecimal("18"));
+
+        assertThat(sendsInsideASynchronization).containsExactly(true);
+        assertThat(adjustments())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("80"));
+    }
+
+    @Test
+    void sellingSendsTheNegativeQuantityTimesQuote() {
+        Account account = manageAccount.create("Woodgrove Vente", AccountType.CTO, "Woodgrove Bank");
+        Holding holding = holdingTransaction.createWithNewInstrument(
+                account.id(), manualNotes("Woodgrove Sell"), new BigDecimal("10"), new BigDecimal("18"));
+        forgetSends();
+
+        holdingTransaction.sell(holding.id(), new BigDecimal("3"));
+
+        assertThat(sendsInsideASynchronization).containsExactly(true);
+        assertThat(adjustments())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("-60"));
+    }
+
+    @Test
+    void deletingALineSendsItsWholeValueNegated() {
+        Account account = manageAccount.create("Contoso Suppression", AccountType.CTO, "Contoso Bank");
+        Holding holding = holdingTransaction.createWithNewInstrument(
+                account.id(), manualNotes("Woodgrove Delete"), new BigDecimal("10"), new BigDecimal("18"));
+        forgetSends();
+
+        holdingTransaction.delete(holding.id());
+
+        assertThat(sendsInsideASynchronization).containsExactly(true);
+        assertThat(adjustments())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("-200"));
+    }
+
+    @Test
+    void deletingACashOnlyAccountSendsItsBalanceNegated() {
+        Account account = manageAccount.create("Northwind Cash", AccountType.SAVINGS, "Northwind Bank");
+        cashBalance.run(account.id(), new BigDecimal("700"));
+        forgetSends();
+
+        accountDeletion.run(account.id());
+
+        assertThat(sendsInsideASynchronization).containsExactly(true);
+        assertThat(adjustments())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("-700"));
+    }
+
+    @Test
+    void aSuccessfulImportSendsTheValueOfTheImportedLines() {
+        Account first = manageAccount.create("Woodgrove Source", AccountType.CTO, "Woodgrove Bank");
+        holdingTransaction.createWithNewInstrument(
+                first.id(),
+                new NewInstrument(
+                        "Woodgrove Tracker",
+                        AssetClass.ETF,
+                        PriceSource.MANUAL,
+                        null,
+                        "XS0000000009",
+                        null,
+                        new BigDecimal("20")),
+                new BigDecimal("1"),
+                new BigDecimal("18"));
+        forgetSends();
+
+        portfolioImport.run(List.of(new ImportRow(
+                "Northwind Imported",
+                AccountType.PEA,
+                "Northwind Bank",
+                "Woodgrove Tracker",
+                "XS0000000009",
+                new BigDecimal("10"),
+                new BigDecimal("5"))));
+
+        assertThat(sendsInsideASynchronization).containsExactly(true);
+        assertThat(adjustments())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("200"));
+    }
+
+    private static NewInstrument manualNotes(String name) {
+        return new NewInstrument(name, AssetClass.BOND, PriceSource.MANUAL, null, null, null, new BigDecimal("20"));
+    }
+
     private void forgetSends() {
         clearInvocations(kafkaTemplate);
         sendsInsideASynchronization.clear();

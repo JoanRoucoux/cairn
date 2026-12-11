@@ -199,6 +199,7 @@ class AlertRoundTripIT {
                                 .setSource("cairn-api")
                                 .build())
                         .setAt(Instant.parse("2026-01-02T10:30:00Z"))
+                        .setTotalBefore(new BigDecimal("10000.0000"))
                         .setDelta(new BigDecimal("-600.0000"))
                         .build());
         kafkaTemplate.send(Topics.PORTFOLIO, RefreshCompletedEvents.sample());

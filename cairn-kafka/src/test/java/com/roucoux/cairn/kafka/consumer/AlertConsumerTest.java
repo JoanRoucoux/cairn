@@ -55,10 +55,13 @@ class AlertConsumerTest {
                         .setSource("cairn-api")
                         .build())
                 .setAt(AT)
+                .setTotalBefore(new BigDecimal("108000.0000"))
                 .setDelta(new BigDecimal("-8000.0000"))
                 .build());
 
-        assertThat(adjusted).containsExactly(new PortfolioAdjusted(AT, new BigDecimal("-8000.0000")));
+        assertThat(adjusted)
+                .containsExactly(
+                        new PortfolioAdjusted(AT, new BigDecimal("108000.0000"), new BigDecimal("-8000.0000")));
         assertThat(evaluated).isEmpty();
     }
 

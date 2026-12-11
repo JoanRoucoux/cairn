@@ -163,7 +163,8 @@ class KafkaEventPublisherTest {
         KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
         KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
 
-        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), new BigDecimal("-2500")));
+        publisher.publish(new PortfolioAdjusted(
+                Instant.parse("2026-10-25T09:30:00Z"), new BigDecimal("12500"), new BigDecimal("-2500")));
 
         ArgumentCaptor<SpecificRecord> value = ArgumentCaptor.forClass(SpecificRecord.class);
         verify(template).send(eq(Topics.PORTFOLIO), isNull(), value.capture());
@@ -176,7 +177,7 @@ class KafkaEventPublisherTest {
         KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
         KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
 
-        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
 
         verify(template).send(eq(Topics.PORTFOLIO), isNull(), any(SpecificRecord.class));
     }
@@ -189,7 +190,7 @@ class KafkaEventPublisherTest {
         TransactionSynchronizationManager.initSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(true);
 
-        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
 
         verify(template, never()).send(anyString(), any(), any(SpecificRecord.class));
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
@@ -204,7 +205,7 @@ class KafkaEventPublisherTest {
         TransactionSynchronizationManager.initSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(false);
 
-        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
 
         verify(template).send(eq(Topics.PORTFOLIO), isNull(), any(SpecificRecord.class));
         assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
@@ -218,7 +219,7 @@ class KafkaEventPublisherTest {
         TransactionSynchronizationManager.initSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(true);
 
-        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
         TransactionSynchronizationManager.getSynchronizations()
                 .forEach(synchronization ->
                         synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
@@ -236,7 +237,7 @@ class KafkaEventPublisherTest {
         TransactionSynchronizationManager.initSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(true);
 
-        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.TEN));
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
 
         assertThatCode(() -> TransactionSynchronizationManager.getSynchronizations()
                         .forEach(TransactionSynchronization::afterCommit))

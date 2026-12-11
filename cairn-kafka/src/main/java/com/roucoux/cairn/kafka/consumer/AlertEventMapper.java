@@ -22,7 +22,7 @@ final class AlertEventMapper {
     }
 
     static PortfolioAdjusted toDomain(PortfolioAdjustedEvent event) {
-        return new PortfolioAdjusted(event.getAt(), event.getDelta());
+        return new PortfolioAdjusted(event.getAt(), event.getTotalBefore(), event.getDelta());
     }
 
     static DayMoveAlert toDomain(DayMoveAlertEvent event) {

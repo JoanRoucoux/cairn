@@ -32,7 +32,9 @@ class PortfolioAdjustmentServiceTest {
     void measurePublishesTheDifference() {
         service.measure(() -> total = new BigDecimal("1500"));
 
-        assertThat(published).singleElement().isEqualTo(new PortfolioAdjusted(NOW, new BigDecimal("500")));
+        assertThat(published)
+                .singleElement()
+                .isEqualTo(new PortfolioAdjusted(NOW, new BigDecimal("1000"), new BigDecimal("500")));
     }
 
     @Test
@@ -61,6 +63,8 @@ class PortfolioAdjustmentServiceTest {
         });
 
         assertThat(result).isEqualTo("done");
-        assertThat(published).singleElement().isEqualTo(new PortfolioAdjusted(NOW, new BigDecimal("-100")));
+        assertThat(published)
+                .singleElement()
+                .isEqualTo(new PortfolioAdjusted(NOW, new BigDecimal("1000"), new BigDecimal("-100")));
     }
 }

@@ -82,7 +82,7 @@ public class AlertService implements EvaluateAlertsUseCase, AdjustPeakUseCase {
         }
         alertState.save(new AlertState(
                 state.lastEvaluatedAt(),
-                state.peak().add(adjustment.delta()),
+                shiftedPeak(state.peak(), adjustment),
                 state.peakAt(),
                 state.drawdownTier(),
                 state.recordNotifiedOn(),
@@ -90,6 +90,14 @@ public class AlertService implements EvaluateAlertsUseCase, AdjustPeakUseCase {
                 state.dayUpTier(),
                 state.dayDownTier(),
                 adjustment.at()));
+    }
+
+    private static BigDecimal shiftedPeak(BigDecimal peak, PortfolioAdjusted adjustment) {
+        if (adjustment.totalBefore().signum() > 0) {
+            return peak.multiply(adjustment.totalBefore().add(adjustment.delta()))
+                    .divide(adjustment.totalBefore(), 4, RoundingMode.HALF_UP);
+        }
+        return peak.add(adjustment.delta()).setScale(4, RoundingMode.HALF_UP);
     }
 
     private AlertState seed(ValuationRecorded valuation, LocalDate today) {

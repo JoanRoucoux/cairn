@@ -56,6 +56,7 @@ final class EventRecordMapper {
         return PortfolioAdjustedEvent.newBuilder()
                 .setMetadata(metadata)
                 .setAt(event.at())
+                .setTotalBefore(money(event.totalBefore()))
                 .setDelta(money(event.delta()))
                 .build();
     }

@@ -100,6 +100,10 @@ class AlertServiceTest {
         return new ValuationRecorded(at, new BigDecimal(total), change, Optional.ofNullable(ratioValue));
     }
 
+    private static PortfolioAdjusted adjustment(int minute, String totalBefore, String delta) {
+        return new PortfolioAdjusted(minutes(minute), new BigDecimal(totalBefore), new BigDecimal(delta));
+    }
+
     private static Instant minutes(int n) {
         return T0.plus(n, ChronoUnit.MINUTES);
     }
@@ -113,7 +117,7 @@ class AlertServiceTest {
         withState();
         Instant peakAt = state.peakAt();
 
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+        service.adjust(adjustment(5, "100000", "3000"));
 
         assertThat(state.peak()).isEqualByComparingTo("103000");
         assertThat(state.peakAt()).isEqualTo(peakAt);
@@ -123,11 +127,11 @@ class AlertServiceTest {
     @Test
     void aRedeliveredAdjustmentIsIgnored() {
         withState();
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+        service.adjust(adjustment(5, "100000", "3000"));
         journal.clear();
 
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
-        service.adjust(new PortfolioAdjusted(minutes(4), new BigDecimal("500")));
+        service.adjust(adjustment(5, "100000", "3000"));
+        service.adjust(adjustment(4, "103000", "500"));
 
         assertThat(journal).isEmpty();
         assertThat(state.peak()).isEqualByComparingTo("103000");
@@ -135,7 +139,7 @@ class AlertServiceTest {
 
     @Test
     void anAdjustmentBeforeAnyStateIsIgnored() {
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+        service.adjust(adjustment(5, "100000", "3000"));
 
         assertThat(state).isNull();
         assertThat(journal).isEmpty();
@@ -145,7 +149,7 @@ class AlertServiceTest {
     void aDepositNoLongerFiresAnAllTimeHigh() {
         withState();
 
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("3000")));
+        service.adjust(adjustment(5, "100000", "3000"));
         service.evaluate(event(minutes(15), "102500", null));
 
         assertThat(published).isEmpty();
@@ -155,10 +159,31 @@ class AlertServiceTest {
     void aWithdrawalNoLongerFiresADrawdown() {
         withState();
 
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("-8000")));
+        service.adjust(adjustment(5, "100000", "-8000"));
         service.evaluate(event(minutes(15), "92000", null));
 
         assertThat(published).isEmpty();
+    }
+
+    @Test
+    void aWithdrawalDuringADrawdownKeepsTheDrawdownRatio() {
+        withState();
+
+        service.adjust(adjustment(5, "97000", "-40000"));
+        service.evaluate(event(minutes(15), "57000", null));
+
+        assertThat(published).isEmpty();
+        assertThat(state.peak()).isEqualTo(new BigDecimal("58762.8866"));
+        assertThat(state.drawdownTier()).isZero();
+    }
+
+    @Test
+    void aZeroTotalBeforeFallsBackToAddingTheDelta() {
+        withState();
+
+        service.adjust(adjustment(5, "0", "500"));
+
+        assertThat(state.peak()).isEqualByComparingTo("100500");
     }
 
     @Test
@@ -174,7 +199,7 @@ class AlertServiceTest {
                 3,
                 null);
 
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("1000")));
+        service.adjust(adjustment(5, "100000", "1000"));
 
         assertThat(published).isEmpty();
         assertThat(state.lastEvaluatedAt()).isEqualTo(T0.minus(1, ChronoUnit.HOURS));
@@ -188,7 +213,7 @@ class AlertServiceTest {
     @Test
     void aNonPositivePeakSkipsTheDrawdown() {
         withState();
-        service.adjust(new PortfolioAdjusted(minutes(5), new BigDecimal("-100000")));
+        service.adjust(adjustment(5, "100000", "-100000"));
 
         service.evaluate(event(minutes(15), "-500", null));
 

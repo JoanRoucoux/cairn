@@ -49,6 +49,7 @@ class EventRecordsRoundTripTest {
         PortfolioAdjustedEvent event = PortfolioAdjustedEvent.newBuilder()
                 .setMetadata(METADATA)
                 .setAt(Instant.parse("2026-09-24T10:15:30.123Z"))
+                .setTotalBefore(new BigDecimal("12500.0000"))
                 .setDelta(new BigDecimal("-2500.0000"))
                 .build();
 

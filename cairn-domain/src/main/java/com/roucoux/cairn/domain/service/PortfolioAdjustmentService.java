@@ -24,7 +24,7 @@ public class PortfolioAdjustmentService {
         T result = edit.get();
         BigDecimal difference = total().subtract(before);
         if (difference.signum() != 0) {
-            publishEvent.publish(new PortfolioAdjusted(clock.instant(), difference));
+            publishEvent.publish(new PortfolioAdjusted(clock.instant(), before, difference));
         }
         return result;
     }

@@ -72,11 +72,13 @@ class EventRecordMapperTest {
 
     @Test
     void mapsPortfolioAdjustedFields() {
-        PortfolioAdjustedEvent record =
-                EventRecordMapper.toRecord(new PortfolioAdjusted(OCCURRED_AT, new BigDecimal("-2500.12345")), METADATA);
+        PortfolioAdjustedEvent record = EventRecordMapper.toRecord(
+                new PortfolioAdjusted(OCCURRED_AT, new BigDecimal("12500.12345"), new BigDecimal("-2500.12345")),
+                METADATA);
 
         assertThat(record.getMetadata()).isEqualTo(METADATA);
         assertThat(record.getAt()).isEqualTo(OCCURRED_AT);
+        assertThat(record.getTotalBefore()).isEqualTo(new BigDecimal("12500.1235"));
         assertThat(record.getDelta()).isEqualTo(new BigDecimal("-2500.1235"));
     }
 
