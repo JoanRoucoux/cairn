@@ -1,5 +1,6 @@
 package com.roucoux.cairn.batch.config;
 
+import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.port.in.AnnounceQuotesUseCase;
 import com.roucoux.cairn.domain.port.in.BackfillQuotesUseCase;
 import com.roucoux.cairn.domain.port.in.ComputeSnapshotUseCase;
@@ -18,15 +19,19 @@ import com.roucoux.cairn.domain.port.out.SaveQuotePort;
 import com.roucoux.cairn.domain.port.out.SaveSnapshotPort;
 import com.roucoux.cairn.domain.service.BackfillService;
 import com.roucoux.cairn.domain.service.HoldingValuationService;
+import com.roucoux.cairn.domain.service.PortfolioAdjustmentService;
 import com.roucoux.cairn.domain.service.PortfolioService;
 import com.roucoux.cairn.domain.service.QuoteAnnouncementService;
 import com.roucoux.cairn.domain.service.QuoteFailureService;
 import com.roucoux.cairn.domain.service.QuoteRefreshService;
+import com.roucoux.cairn.domain.service.QuoteSavingService;
 import com.roucoux.cairn.domain.service.SnapshotService;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.aop.scope.ScopedProxyUtils;
+import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
@@ -87,17 +92,34 @@ class BatchDomainConfig {
     }
 
     @Bean
+    PortfolioAdjustmentService portfolioAdjustmentService(
+            GetPortfolioUseCase getPortfolio, PublishEventPort publishEvent, Clock clock) {
+        return new PortfolioAdjustmentService(getPortfolio, publishEvent, clock);
+    }
+
+    @Bean
+    QuoteSavingService quoteSavingService(
+            SaveQuotePort saveQuote, LoadQuotesPort loadQuotes, PortfolioAdjustmentService adjustments) {
+        return new QuoteSavingService(saveQuote, loadQuotes, adjustments);
+    }
+
+    @Bean
+    ItemWriter<Quote> quoteWriter(QuoteSavingService quoteSaving) {
+        return chunk -> quoteSaving.upsertAll(new ArrayList<>(chunk.getItems()));
+    }
+
+    @Bean
     RefreshQuotesUseCase refreshQuotes(
             List<FetchQuotePort> fetchers,
             LoadInstrumentsPort loadInstruments,
-            SaveQuotePort saveQuote,
+            QuoteSavingService saveQuote,
             RecordQuoteFailureUseCase recordFailure,
             AnnounceQuotesUseCase announceQuotes) {
         return new QuoteRefreshService(fetchers, loadInstruments, saveQuote, recordFailure, announceQuotes);
     }
 
     @Bean
-    BackfillQuotesUseCase backfillQuotes(List<FetchQuotePort> fetchers, SaveQuotePort saveQuote) {
+    BackfillQuotesUseCase backfillQuotes(List<FetchQuotePort> fetchers, QuoteSavingService saveQuote) {
         return new BackfillService(fetchers, saveQuote);
     }
 }

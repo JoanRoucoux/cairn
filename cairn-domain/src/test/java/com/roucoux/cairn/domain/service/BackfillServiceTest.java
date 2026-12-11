@@ -36,7 +36,8 @@ class BackfillServiceTest {
     @Test
     void writesEveryHistoricalQuoteReturnedByTheSource() {
         RecordingSaveQuotePort saved = new RecordingSaveQuotePort();
-        BackfillService service = new BackfillService(List.of(historyPort(120)), saved);
+        BackfillService service =
+                new BackfillService(List.of(historyPort(120)), QuoteSavingFixtures.alreadyQuoted(saved));
 
         int written = service.backfill(ETF, LocalDate.of(2015, 1, 1));
 
@@ -47,7 +48,8 @@ class BackfillServiceTest {
     @Test
     void skipsAManuallyPricedInstrument() {
         RecordingSaveQuotePort saved = new RecordingSaveQuotePort();
-        BackfillService service = new BackfillService(List.of(historyPort(120)), saved);
+        BackfillService service =
+                new BackfillService(List.of(historyPort(120)), QuoteSavingFixtures.alreadyQuoted(saved));
 
         assertThat(service.backfill(LIVRET_A, LocalDate.of(2015, 1, 1))).isZero();
         assertThat(saved.upserted()).isEmpty();
@@ -55,7 +57,8 @@ class BackfillServiceTest {
 
     @Test
     void raisesWhenNoAdapterSupportsTheSource() {
-        BackfillService service = new BackfillService(List.of(), new RecordingSaveQuotePort());
+        BackfillService service =
+                new BackfillService(List.of(), QuoteSavingFixtures.alreadyQuoted(new RecordingSaveQuotePort()));
 
         assertThatThrownBy(() -> service.backfill(ETF, LocalDate.of(2015, 1, 1)))
                 .isInstanceOf(MarketDataUnavailableException.class);
@@ -109,7 +112,8 @@ class BackfillServiceTest {
 
     @Test
     void logsTheBackfilledRange() {
-        BackfillService service = new BackfillService(List.of(historyPort(3)), new RecordingSaveQuotePort());
+        BackfillService service = new BackfillService(
+                List.of(historyPort(3)), QuoteSavingFixtures.alreadyQuoted(new RecordingSaveQuotePort()));
 
         try (CapturedLog log = CapturedLog.of(BackfillService.class)) {
             service.backfill(ETF, LocalDate.of(2015, 1, 1));

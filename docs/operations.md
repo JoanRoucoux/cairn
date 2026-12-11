@@ -119,8 +119,7 @@ would turn a 3 percent drawdown into a 5 percent one after a large withdrawal); 
 before of zero or less it adds the change. `peak_at` is unchanged, `last_adjusted_at` is set, and an
 event not after `last_adjusted_at` is ignored as a redelivery. Accepted limits:
 
-- A line created on a new title that has no quote yet is not counted in the edit: its first quote
-  then reads as a market move, a false all-time high near the high or a smaller drawdown.
+- A first quote (a title with no quote yet, from a search or an import) is an adjustment too: the worker, the batch jobs and a manual quote save it through `QuoteSavingService`, which measures the net worth around that save and publishes the `PortfolioAdjusted` before the refresh event that triggers the next valuation.
 - A valuation in flight around an edit can be evaluated against the shifted peak, within a window of
   milliseconds. The fix for any wrong peak is the `update alert_state` recipe below.
 - The peak taken before the deploy of this feature came from raw history, so edits made before it

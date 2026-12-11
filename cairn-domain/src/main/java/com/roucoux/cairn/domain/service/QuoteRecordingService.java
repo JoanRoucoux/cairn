@@ -8,7 +8,6 @@ import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.port.in.AnnounceQuotesUseCase;
 import com.roucoux.cairn.domain.port.in.RecordManualQuoteUseCase;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
-import com.roucoux.cairn.domain.port.out.SaveQuotePort;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,11 +17,11 @@ import java.util.UUID;
 public class QuoteRecordingService implements RecordManualQuoteUseCase {
 
     private final LoadInstrumentsPort loadInstruments;
-    private final SaveQuotePort saveQuote;
+    private final QuoteSavingService saveQuote;
     private final AnnounceQuotesUseCase announceQuotes;
 
     public QuoteRecordingService(
-            LoadInstrumentsPort loadInstruments, SaveQuotePort saveQuote, AnnounceQuotesUseCase announceQuotes) {
+            LoadInstrumentsPort loadInstruments, QuoteSavingService saveQuote, AnnounceQuotesUseCase announceQuotes) {
         this.loadInstruments = loadInstruments;
         this.saveQuote = saveQuote;
         this.announceQuotes = announceQuotes;

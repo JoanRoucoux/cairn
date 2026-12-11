@@ -5,7 +5,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import com.roucoux.cairn.adapter.client.adapter.YahooQuoteAdapter;
 import com.roucoux.cairn.domain.model.Account;
 import com.roucoux.cairn.domain.model.AccountType;
 import com.roucoux.cairn.domain.model.AlertState;
@@ -14,10 +16,13 @@ import com.roucoux.cairn.domain.model.Holding;
 import com.roucoux.cairn.domain.model.Instrument;
 import com.roucoux.cairn.domain.model.LinkedChat;
 import com.roucoux.cairn.domain.model.PriceSource;
+import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.model.Recipient;
 import com.roucoux.cairn.domain.model.TelegramLink;
 import com.roucoux.cairn.domain.model.event.Alert;
 import com.roucoux.cairn.domain.model.event.DrawdownAlert;
+import com.roucoux.cairn.domain.model.event.RefreshTrigger;
+import com.roucoux.cairn.domain.port.in.RefreshQuotesUseCase;
 import com.roucoux.cairn.domain.port.out.AlertStatePort;
 import com.roucoux.cairn.domain.port.out.SaveAccountPort;
 import com.roucoux.cairn.domain.port.out.SaveHoldingPort;
@@ -33,11 +38,13 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
 import org.apache.avro.specific.SpecificRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -89,6 +96,12 @@ class AlertRoundTripIT {
     @MockitoBean
     private SendNotificationPort sendNotification;
 
+    @MockitoBean
+    private YahooQuoteAdapter yahoo;
+
+    @Autowired
+    private ObjectProvider<RefreshQuotesUseCase> refreshQuotes;
+
     @Autowired
     private KafkaTemplate<String, SpecificRecord> kafkaTemplate;
 
@@ -119,6 +132,7 @@ class AlertRoundTripIT {
     @BeforeEach
     void seedAPortfolioNinetyFourPercentOfItsStoredPeak() {
         jdbc.execute("delete from holdings");
+        jdbc.execute("delete from quotes");
         jdbc.execute("delete from accounts");
         jdbc.execute("delete from instruments");
         jdbc.execute("delete from alert_state");
@@ -214,6 +228,44 @@ class AlertRoundTripIT {
                                         Boolean.class)
                                 .equals(true),
                 "the adjustment and the valuation were never both applied");
+        verifyNoInteractions(sendNotification);
+        assertThat(jdbc.queryForObject("select drawdown_tier from alert_state", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void aFirstQuoteOfANewLineFiresNothing() {
+        telegramLink.save(new TelegramLink(new LinkedChat(4242L, "Alex", Instant.parse("2026-01-01T09:00:00Z")), null));
+        jdbc.update("update alert_state set peak_eur = 9500");
+        Account account =
+                saveAccount.save(new Account(UUID.randomUUID(), "Northwind ISA", AccountType.CTO, "Northwind"));
+        Instrument etf = saveInstrument.save(new Instrument(
+                UUID.randomUUID(),
+                "Woodgrove World ETF",
+                null,
+                "EUR",
+                AssetClass.ETF,
+                PriceSource.YAHOO,
+                "WGW.PA",
+                null));
+        saveHolding.save(
+                new Holding(UUID.randomUUID(), account.id(), etf.id(), new BigDecimal("10"), null, Instant.now()));
+        when(yahoo.supports(PriceSource.YAHOO)).thenReturn(true);
+        when(yahoo.fetch(any(Instrument.class)))
+                .thenReturn(new Quote(
+                        etf.id(), LocalDate.now(), new BigDecimal("100"), "EUR", PriceSource.YAHOO, Instant.now()));
+        awaitTheThreeListeners();
+
+        refreshQuotes.getObject().refreshAll(Set.of(AssetClass.ETF), RefreshTrigger.SCHEDULER);
+
+        AlertItSupport.awaitUntil(
+                () -> jdbc.queryForObject("select peak_eur between 10510 and 10511 from alert_state", Boolean.class)
+                                .equals(true)
+                        && jdbc.queryForObject(
+                                        "select last_evaluated_at > timestamptz '2026-01-02 10:00:00+00' from alert_state",
+                                        Boolean.class)
+                                .equals(true),
+                "the first quote was never counted as an adjustment and evaluated");
         verifyNoInteractions(sendNotification);
         assertThat(jdbc.queryForObject("select drawdown_tier from alert_state", Integer.class))
                 .isZero();

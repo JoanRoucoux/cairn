@@ -5,7 +5,6 @@ import com.roucoux.cairn.domain.model.Instrument;
 import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.port.in.BackfillQuotesUseCase;
 import com.roucoux.cairn.domain.port.out.FetchQuotePort;
-import com.roucoux.cairn.domain.port.out.SaveQuotePort;
 import java.lang.System.Logger.Level;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,9 +14,9 @@ public class BackfillService implements BackfillQuotesUseCase {
     private static final System.Logger LOG = System.getLogger(BackfillService.class.getName());
 
     private final List<FetchQuotePort> fetchers;
-    private final SaveQuotePort saveQuote;
+    private final QuoteSavingService saveQuote;
 
-    public BackfillService(List<FetchQuotePort> fetchers, SaveQuotePort saveQuote) {
+    public BackfillService(List<FetchQuotePort> fetchers, QuoteSavingService saveQuote) {
         this.fetchers = List.copyOf(fetchers);
         this.saveQuote = saveQuote;
     }

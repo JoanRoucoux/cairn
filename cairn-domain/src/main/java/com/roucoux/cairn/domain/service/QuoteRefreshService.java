@@ -12,7 +12,6 @@ import com.roucoux.cairn.domain.port.in.RecordQuoteFailureUseCase;
 import com.roucoux.cairn.domain.port.in.RefreshQuotesUseCase;
 import com.roucoux.cairn.domain.port.out.FetchQuotePort;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
-import com.roucoux.cairn.domain.port.out.SaveQuotePort;
 import java.lang.System.Logger.Level;
 import java.util.List;
 import java.util.Set;
@@ -23,14 +22,14 @@ public class QuoteRefreshService implements RefreshQuotesUseCase {
 
     private final List<FetchQuotePort> fetchers;
     private final LoadInstrumentsPort loadInstruments;
-    private final SaveQuotePort saveQuote;
+    private final QuoteSavingService saveQuote;
     private final RecordQuoteFailureUseCase recordFailure;
     private final AnnounceQuotesUseCase announce;
 
     public QuoteRefreshService(
             List<FetchQuotePort> fetchers,
             LoadInstrumentsPort loadInstruments,
-            SaveQuotePort saveQuote,
+            QuoteSavingService saveQuote,
             RecordQuoteFailureUseCase recordFailure,
             AnnounceQuotesUseCase announce) {
         this.fetchers = List.copyOf(fetchers);

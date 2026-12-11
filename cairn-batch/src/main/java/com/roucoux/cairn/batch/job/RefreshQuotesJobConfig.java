@@ -7,8 +7,6 @@ import com.roucoux.cairn.domain.model.Instrument;
 import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.port.in.RefreshQuotesUseCase;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
-import com.roucoux.cairn.domain.port.out.SaveQuotePort;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Set;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -74,10 +72,5 @@ class RefreshQuotesJobConfig {
     @Bean
     ItemProcessor<Instrument, Quote> refreshQuoteProcessor(RefreshQuotesUseCase refreshQuotes) {
         return refreshQuotes::refresh;
-    }
-
-    @Bean
-    ItemWriter<Quote> quoteWriter(SaveQuotePort saveQuote) {
-        return chunk -> saveQuote.upsertAll(new ArrayList<>(chunk.getItems()));
     }
 }
