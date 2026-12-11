@@ -209,8 +209,23 @@ class WorkerDomainConfigTest {
         com.roucoux.cairn.domain.port.in.GetPerformanceUseCase getPerformance =
                 config.getPerformanceUseCase(getPortfolio, loadQuotes, CLOCK, java.time.ZoneId.of("Europe/Paris"));
         List<com.roucoux.cairn.domain.model.Summary> sent = new ArrayList<>();
+        List<com.roucoux.cairn.domain.model.event.Alert> alerts = new ArrayList<>();
         com.roucoux.cairn.domain.port.out.SendNotificationPort sendNotification =
-                (recipient, summary) -> sent.add(summary);
+                new com.roucoux.cairn.domain.port.out.SendNotificationPort() {
+                    @Override
+                    public void send(
+                            com.roucoux.cairn.domain.model.Recipient recipient,
+                            com.roucoux.cairn.domain.model.Summary summary) {
+                        sent.add(summary);
+                    }
+
+                    @Override
+                    public void send(
+                            com.roucoux.cairn.domain.model.Recipient recipient,
+                            com.roucoux.cairn.domain.model.event.Alert alert) {
+                        alerts.add(alert);
+                    }
+                };
         com.roucoux.cairn.domain.port.out.LoadPreferencesPort loadPreferences =
                 () -> new com.roucoux.cairn.domain.model.Preferences(
                         com.roucoux.cairn.domain.model.Language.FR, com.roucoux.cairn.domain.model.Theme.SYSTEM);
@@ -232,20 +247,24 @@ class WorkerDomainConfigTest {
                     }
                 };
 
+        com.roucoux.cairn.domain.service.RecipientResolver recipients =
+                config.recipientResolver(telegramLink, loadPreferences);
         com.roucoux.cairn.domain.service.SummaryService summaryService = config.summaryService(
-                getPerformance,
-                getPortfolio,
-                telegramLink,
-                loadPreferences,
-                sendNotification,
-                CLOCK,
-                java.time.ZoneId.of("Europe/Paris"));
+                getPerformance, getPortfolio, recipients, sendNotification, CLOCK, java.time.ZoneId.of("Europe/Paris"));
         com.roucoux.cairn.domain.port.in.SendDailySummaryUseCase sendDailySummary = summaryService;
         com.roucoux.cairn.domain.port.in.SendPeriodSummaryUseCase sendPeriodSummary = summaryService;
         sendDailySummary.send();
         sendPeriodSummary.send(com.roucoux.cairn.domain.model.SummaryPeriod.WEEK);
 
         assertThat(sent).hasSize(2);
+
+        config.notifyAlertUseCase(recipients, sendNotification)
+                .notify(new com.roucoux.cairn.domain.model.event.AllTimeHighAlert(
+                        java.time.Instant.parse("2026-12-10T10:00:00Z"),
+                        new java.math.BigDecimal("100000"),
+                        new java.math.BigDecimal("95000")));
+
+        assertThat(alerts).hasSize(1);
     }
 
     @Test

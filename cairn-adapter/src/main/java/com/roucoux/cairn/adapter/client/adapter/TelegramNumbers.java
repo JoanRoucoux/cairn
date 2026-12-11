@@ -25,6 +25,11 @@ final class TelegramNumbers {
         return language == Language.FR ? number + " %" : number + "%";
     }
 
+    static String unsignedRatio(BigDecimal percent, Language language) {
+        String number = grouped(percent.abs(), "#,##0.00", language);
+        return language == Language.FR ? number + " %" : number + "%";
+    }
+
     static String tableRatio(BigDecimal percent, Language language) {
         return signedNumber(percent, language) + "%";
     }

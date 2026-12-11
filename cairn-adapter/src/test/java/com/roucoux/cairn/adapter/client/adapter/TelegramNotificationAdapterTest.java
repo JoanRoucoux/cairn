@@ -22,9 +22,14 @@ import com.roucoux.cairn.domain.model.PerformanceRange;
 import com.roucoux.cairn.domain.model.Recipient;
 import com.roucoux.cairn.domain.model.Summary;
 import com.roucoux.cairn.domain.model.SummaryPeriod;
+import com.roucoux.cairn.domain.model.event.Alert;
+import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
+import com.roucoux.cairn.domain.model.event.DayMoveAlert;
+import com.roucoux.cairn.domain.model.event.DrawdownAlert;
 import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +46,7 @@ class TelegramNotificationAdapterTest {
     private static final String TOKEN = "123456:super-secret-token";
     private static final String ENCODED_TOKEN = "123456%3Asuper-secret-token";
     private static final long CHAT_ID = 42L;
+    private static final Instant AT = Instant.parse("2026-12-10T10:00:00Z");
 
     private WireMockServer wireMock;
 
@@ -459,6 +465,68 @@ class TelegramNotificationAdapterTest {
     private String sentText() {
         String body = wireMock.getAllServeEvents().getFirst().getRequest().getBodyAsString();
         return new ObjectMapper().readTree(body).path("text").asString();
+    }
+
+    private void assertSends(Language language, Alert alert, String expectedText) {
+        wireMock.stubFor(post(urlPathTemplate("/bot{token}/sendMessage")).willReturn(ok()));
+
+        adapter().send(new Recipient(CHAT_ID, language), alert);
+
+        wireMock.verify(postRequestedFor(urlEqualTo("/bot" + ENCODED_TOKEN + "/sendMessage"))
+                .withRequestBody(equalToJson(
+                        "{\"chat_id\":" + CHAT_ID + ",\"parse_mode\":\"HTML\",\"text\":" + toJsonString(expectedText)
+                                + "}",
+                        true,
+                        false)));
+    }
+
+    @Test
+    void aDayMoveDownIsFormattedInEnglish() {
+        assertSends(
+                Language.EN,
+                new DayMoveAlert(AT, new BigDecimal("58300"), new BigDecimal("-1250"), new BigDecimal("-0.021000"), 2),
+                "📉 <b>Net worth -2.10% today</b> (-€1,250)\n💰 €58,300");
+    }
+
+    @Test
+    void aDayMoveUpIsFormattedInEnglish() {
+        assertSends(
+                Language.EN,
+                new DayMoveAlert(AT, new BigDecimal("61300"), new BigDecimal("1250"), new BigDecimal("0.020800"), 2),
+                "📈 <b>Net worth +2.08% today</b> (+€1,250)\n💰 €61,300");
+    }
+
+    @Test
+    void aDayMoveDownIsFormattedInFrench() {
+        assertSends(
+                Language.FR,
+                new DayMoveAlert(AT, new BigDecimal("58300"), new BigDecimal("-1250"), new BigDecimal("-0.021000"), 2),
+                "📉 <b>Patrimoine -2,10 % aujourd’hui</b> (-1 250 €)\n💰 58 300 €");
+    }
+
+    @Test
+    void anAllTimeHighIsFormattedInBothLanguages() {
+        AllTimeHighAlert alert = new AllTimeHighAlert(AT, new BigDecimal("61240"), new BigDecimal("60000"));
+
+        assertSends(Language.EN, alert, "🏔️ <b>New all-time high: €61,240</b>");
+        assertSends(Language.FR, alert, "🏔️ <b>Nouveau record : 61 240 €</b>");
+    }
+
+    @Test
+    void aDrawdownIsFormattedWithThePeakDateInParisTime() {
+        DrawdownAlert alert = new DrawdownAlert(
+                AT,
+                new BigDecimal("58000"),
+                new BigDecimal("61240"),
+                Instant.parse("2026-12-07T23:30:00Z"),
+                new BigDecimal("0.052900"),
+                5);
+
+        assertSends(Language.EN, alert, "⚠️ <b>Net worth 5.29% below its high</b> (€61,240 on 8 Dec)\n💰 €58,000");
+        assertSends(
+                Language.FR,
+                alert,
+                "⚠️ <b>Patrimoine à 5,29 % sous son plus haut</b> (61 240 € le 8 déc.)\n💰 58 000 €");
     }
 
     private static String toJsonString(String text) {

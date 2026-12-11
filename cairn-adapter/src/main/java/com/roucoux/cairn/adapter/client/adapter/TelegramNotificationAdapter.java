@@ -8,10 +8,15 @@ import com.roucoux.cairn.domain.model.Performance;
 import com.roucoux.cairn.domain.model.Recipient;
 import com.roucoux.cairn.domain.model.Summary;
 import com.roucoux.cairn.domain.model.SummaryPeriod;
+import com.roucoux.cairn.domain.model.event.Alert;
+import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
+import com.roucoux.cairn.domain.model.event.DayMoveAlert;
+import com.roucoux.cairn.domain.model.event.DrawdownAlert;
 import com.roucoux.cairn.domain.port.out.SendNotificationPort;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +32,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramNotificationAdapter implements SendNotificationPort {
 
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+
     private final TelegramBotApi api;
     private final MessageSource messages;
 
@@ -39,6 +46,37 @@ public class TelegramNotificationAdapter implements SendNotificationPort {
     @Override
     public void send(Recipient recipient, Summary summary) {
         api.sendMessage(recipient.chatId(), format(recipient.language(), summary));
+    }
+
+    @Override
+    public void send(Recipient recipient, Alert alert) {
+        api.sendMessage(recipient.chatId(), format(recipient.language(), alert));
+    }
+
+    private String format(Language language, Alert alert) {
+        return switch (alert) {
+            case DayMoveAlert move -> {
+                BigDecimal change = roundedEuros(move.dayChange());
+                yield text(
+                        language,
+                        "alert.dayMove",
+                        change.signum() < 0 ? "📉" : "📈",
+                        TelegramNumbers.headlineRatio(percent(move.dayChangeRatio()), language),
+                        TelegramNumbers.euros(change, true, language),
+                        TelegramNumbers.euros(roundedEuros(move.total()), false, language));
+            }
+            case AllTimeHighAlert high ->
+                text(language, "alert.allTimeHigh", TelegramNumbers.euros(roundedEuros(high.total()), false, language));
+            case DrawdownAlert drawdown ->
+                text(
+                        language,
+                        "alert.drawdown",
+                        TelegramNumbers.unsignedRatio(percent(drawdown.drawdownRatio()), language),
+                        TelegramNumbers.euros(roundedEuros(drawdown.peak()), false, language),
+                        DateTimeFormatter.ofPattern("d MMM", TelegramNumbers.locale(language))
+                                .format(drawdown.peakAt().atZone(PARIS)),
+                        TelegramNumbers.euros(roundedEuros(drawdown.total()), false, language));
+        };
     }
 
     private String format(Language language, Summary summary) {
@@ -202,6 +240,10 @@ public class TelegramNotificationAdapter implements SendNotificationPort {
 
     private static String capitalize(String text, Locale locale) {
         return text.substring(0, 1).toUpperCase(locale) + text.substring(1);
+    }
+
+    private static BigDecimal roundedEuros(BigDecimal amount) {
+        return amount.setScale(0, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal roundedEuros(Money money) {
