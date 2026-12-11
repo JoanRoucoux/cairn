@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 class HistoryServiceTest {
@@ -304,7 +305,7 @@ class HistoryServiceTest {
                 return List.of();
             }
         };
-        LoadSnapshotsPort loadSnapshots = (from, to) -> List.of();
+        LoadSnapshotsPort loadSnapshots = snapshotsBetween((from, to) -> List.of());
         return new HistoryService(loadHoldings, loadInstruments, loadQuotes, loadSnapshots);
     }
 
@@ -378,10 +379,24 @@ class HistoryServiceTest {
                 return List.of();
             }
         };
-        LoadSnapshotsPort loadSnapshots = (from, to) -> snapshots.stream()
+        LoadSnapshotsPort loadSnapshots = snapshotsBetween((from, to) -> snapshots.stream()
                 .filter(snapshot ->
                         !snapshot.date().isBefore(from) && !snapshot.date().isAfter(to))
-                .toList();
+                .toList());
         return new HistoryService(loadHoldings, loadInstruments, loadQuotes, loadSnapshots);
+    }
+
+    private static LoadSnapshotsPort snapshotsBetween(BiFunction<LocalDate, LocalDate, List<Snapshot>> between) {
+        return new LoadSnapshotsPort() {
+            @Override
+            public List<Snapshot> findBetween(LocalDate from, LocalDate to) {
+                return between.apply(from, to);
+            }
+
+            @Override
+            public Optional<Snapshot> findHighest() {
+                return Optional.empty();
+            }
+        };
     }
 }

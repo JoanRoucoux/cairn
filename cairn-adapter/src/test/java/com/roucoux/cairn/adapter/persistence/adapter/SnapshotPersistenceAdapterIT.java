@@ -100,4 +100,21 @@ class SnapshotPersistenceAdapterIT {
         assertThat(read.byAccountType()).isEmpty();
         assertThat(read.byAssetClass()).isEmpty();
     }
+
+    @Test
+    void findHighestReturnsTheSnapshotWithTheLargestTotal() {
+        snapshots.save(new Snapshot(LocalDate.of(2026, 9, 22), new BigDecimal("150"), Map.of(), Map.of()));
+        snapshots.save(new Snapshot(LocalDate.of(2026, 9, 23), new BigDecimal("300"), Map.of(), Map.of()));
+        snapshots.save(new Snapshot(LocalDate.of(2026, 9, 24), new BigDecimal("200"), Map.of(), Map.of()));
+
+        assertThat(snapshots.findHighest()).hasValueSatisfying(highest -> {
+            assertThat(highest.date()).isEqualTo(LocalDate.of(2026, 9, 23));
+            assertThat(highest.totalEur()).isEqualByComparingTo("300");
+        });
+    }
+
+    @Test
+    void findHighestIsEmptyWithoutSnapshots() {
+        assertThat(snapshots.findHighest()).isEmpty();
+    }
 }

@@ -101,9 +101,62 @@ The bot token never appears in the logs, not even on a failed send: neither `doc
 nor the api container's logs may ever show it. Until the chat is linked, recaps are skipped with the INFO line
 `summary not sent: no Telegram chat linked`, and the daily one still pings its heartbeat.
 
+## Alerts
+
+The worker watches every valuation it records and sends a Telegram message when the day move crosses
+a 2 percent tier (up or down, rearmed at midnight Paris), when the portfolio reaches a new all-time
+high (at most one message per Paris day), and when it falls below its high by a further 5 percent
+tier (rearmed only by a new high). Detection (`AlertConsumer`, group `cairn-alerts`) publishes an
+alert event on `cairn.alerts`; delivery (`AlertNotificationConsumer`, group `cairn-alert-notifier`)
+sends it to the linked chat. With no chat linked the alert is dropped, with the INFO line
+`alert not sent: no Telegram chat linked`.
+
+The detection state lives in the single row of `alert_state` (peak, tiers, last evaluated valuation).
+To start again from a clean slate, delete that row (`delete from alert_state;` on the `postgres`
+container): the next valuation seeds it again from the highest snapshot or valuation, without
+sending anything for the tiers already crossed.
+Deleting reseeds from the same history, so a bogus high (a provider spike, a mistyped manual quote) comes straight back. Correct the row instead:
+
+    docker exec -i cairn-postgres-1 psql -U app -d app -c "update alert_state set peak_eur = <value>, peak_at = '<timestamp>', drawdown_tier = 0;"
+
+
+Delivery is at-least-once. A failed send is retried 4 times (2 s, 6 s, 18 s, 54 s) and then the
+record goes to `cairn.alerts.DLT`, which nothing consumes. A Telegram call that succeeded but timed
+out, a crash between the send and the offset commit, or a replay by hand can send one message twice;
+there is no sent-messages table.
+
+Read the dead letters like the other events, and check the `kafka_dlt-exception-message` header for the
+cause. The DLT keeps its records 7 days, like the other topics. A record that could not be
+deserialized lands there as raw bytes (without retries), and `-s value=avro` stops on it, so read in two
+ways:
+
+```bash
+docker run --rm --network cairn_default edenhill/kcat:1.7.1 \
+  -b kafka:9092 -t cairn.alerts.DLT -C -e -s value=avro -r http://registry:8080/apis/ccompat/v7 -f '%o %h\n%s\n'
+docker run --rm --network cairn_default edenhill/kcat:1.7.1 \
+  -b kafka:9092 -t cairn.alerts.DLT -C -e -f '%o %h %S bytes\n'
+```
+
+The first prints each alert decoded, the second only the offset, headers and size, which works for
+every record.
+
+To replay one record by hand once the cause is fixed, write its payload to a file on the host (one
+record, `-o` is its offset in the DLT), then publish the file as one message on `cairn.alerts`:
+
+```bash
+docker run --rm --network cairn_default edenhill/kcat:1.7.1 \
+  -b kafka:9092 -t cairn.alerts.DLT -C -o <offset> -c 1 -e -f '%s' > record.bin
+docker run --rm --network cairn_default -v "$PWD:/data" edenhill/kcat:1.7.1 \
+  -b kafka:9092 -t cairn.alerts -P /data/record.bin
+```
+
+A file given as an argument is one message whatever bytes it holds, which stdin is not (it splits on
+newline bytes). The notifier then handles the record like a new alert; a raw-bytes poison record is
+not worth replaying.
+
 ## Reading the events
 
-Event payloads on `cairn.portfolio` are Avro binary, so the broker's console
+Event payloads on `cairn.portfolio` and `cairn.alerts` are Avro binary, so the broker's console
 consumer prints unreadable values. Decode them with `kcat` through the registry's Confluent
 compatible API, from a throwaway container on the production network (`cairn_default`):
 
@@ -120,7 +173,7 @@ docker run --rm --network cairn_default curlimages/curl:8.11.1 -s \
   http://registry:8080/apis/registry/v3/groups/com.roucoux.cairn.events/artifacts
 ```
 
-One artifact is expected, `RefreshCompletedEvent`, registered by the
+Five artifacts are expected, `RefreshCompletedEvent`, `ValuationRecordedEvent`, `DayMoveAlertEvent`, `AllTimeHighAlertEvent` and `DrawdownAlertEvent`, registered by the
 worker at startup. The registry is not published on the host.
 
 One-off cleanup after the deploy that removed the per-quote events: delete the unused `cairn.prices` topic on the broker and the `PriceUpdatedEvent` artifact from the registry (group `com.roucoux.cairn.events`). The commands are given at deploy time, not scripted.

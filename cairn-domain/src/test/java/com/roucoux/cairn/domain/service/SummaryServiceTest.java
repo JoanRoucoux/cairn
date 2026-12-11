@@ -23,6 +23,7 @@ import com.roucoux.cairn.domain.model.SummaryPeriod;
 import com.roucoux.cairn.domain.model.TelegramLink;
 import com.roucoux.cairn.domain.model.Theme;
 import com.roucoux.cairn.domain.model.ValuedHolding;
+import com.roucoux.cairn.domain.model.event.Alert;
 import com.roucoux.cairn.domain.port.in.GetPerformanceUseCase;
 import com.roucoux.cairn.domain.port.in.GetPortfolioUseCase;
 import com.roucoux.cairn.domain.port.out.LoadPreferencesPort;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
 class SummaryServiceTest {
@@ -77,7 +79,12 @@ class SummaryServiceTest {
         List<Summary> sent = new ArrayList<>();
         TelegramLinkPort unlinked = linkTo(TelegramLink.NONE);
         SummaryService service = new SummaryService(
-                d1Only(), () -> portfolioOf(List.of()), unlinked, FR_PREFERENCES, into(sent), CLOCK, PARIS);
+                d1Only(),
+                () -> portfolioOf(List.of()),
+                new RecipientResolver(unlinked, FR_PREFERENCES),
+                into(sent),
+                CLOCK,
+                PARIS);
 
         service.send();
         service.send(SummaryPeriod.WEEK);
@@ -93,9 +100,8 @@ class SummaryServiceTest {
         new SummaryService(
                         d1Only(),
                         () -> portfolioOf(List.of()),
-                        LINKED,
-                        english,
-                        (recipient, summary) -> recipients.add(recipient),
+                        new RecipientResolver(LINKED, english),
+                        sendingTo(recipients::add),
                         CLOCK,
                         PARIS)
                 .send();
@@ -118,7 +124,31 @@ class SummaryServiceTest {
     }
 
     private static SendNotificationPort into(List<Summary> sent) {
-        return (recipient, summary) -> sent.add(summary);
+        return new SendNotificationPort() {
+            @Override
+            public void send(Recipient recipient, Summary summary) {
+                sent.add(summary);
+            }
+
+            @Override
+            public void send(Recipient recipient, Alert alert) {
+                throw new AssertionError("not expected");
+            }
+        };
+    }
+
+    private static SendNotificationPort sendingTo(Consumer<Recipient> recipients) {
+        return new SendNotificationPort() {
+            @Override
+            public void send(Recipient recipient, Summary summary) {
+                recipients.accept(recipient);
+            }
+
+            @Override
+            public void send(Recipient recipient, Alert alert) {
+                throw new AssertionError("not expected");
+            }
+        };
     }
 
     @Test
@@ -129,9 +159,8 @@ class SummaryServiceTest {
         new SummaryService(
                         d1Only(),
                         () -> portfolioOf(List.of()),
-                        LINKED,
-                        english,
-                        (recipient, summary) -> languages.add(recipient.language()),
+                        new RecipientResolver(LINKED, english),
+                        sendingTo(recipient -> languages.add(recipient.language())),
                         CLOCK,
                         PARIS)
                 .send();
@@ -147,9 +176,8 @@ class SummaryServiceTest {
         SummaryService service = new SummaryService(
                 d1Only(),
                 () -> portfolioOf(List.of()),
-                LINKED,
-                preferences,
-                (recipient, summary) -> languages.add(recipient.language()),
+                new RecipientResolver(LINKED, preferences),
+                sendingTo(recipient -> languages.add(recipient.language())),
                 CLOCK,
                 PARIS);
 
@@ -178,7 +206,12 @@ class SummaryServiceTest {
         List<Summary> sent = new ArrayList<>();
 
         new SummaryService(
-                        getPerformance, () -> portfolioOf(List.of()), LINKED, FR_PREFERENCES, into(sent), CLOCK, PARIS)
+                        getPerformance,
+                        () -> portfolioOf(List.of()),
+                        new RecipientResolver(LINKED, FR_PREFERENCES),
+                        into(sent),
+                        CLOCK,
+                        PARIS)
                 .send();
 
         assertThat(requestedRanges).containsExactly(PerformanceRange.D1);
@@ -239,7 +272,12 @@ class SummaryServiceTest {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
 
         new SummaryService(
-                        getPerformance, () -> portfolioOf(List.of()), LINKED, FR_PREFERENCES, into(sent), clock, PARIS)
+                        getPerformance,
+                        () -> portfolioOf(List.of()),
+                        new RecipientResolver(LINKED, FR_PREFERENCES),
+                        into(sent),
+                        clock,
+                        PARIS)
                 .send(period);
 
         assertThat(baselines).containsExactly(baseline);
@@ -277,7 +315,12 @@ class SummaryServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-10-17T07:00:00Z"), ZoneOffset.UTC);
 
         new SummaryService(
-                        getPerformance, () -> portfolioOf(List.of()), LINKED, FR_PREFERENCES, into(sent), clock, PARIS)
+                        getPerformance,
+                        () -> portfolioOf(List.of()),
+                        new RecipientResolver(LINKED, FR_PREFERENCES),
+                        into(sent),
+                        clock,
+                        PARIS)
                 .send(SummaryPeriod.WEEK);
 
         assertThat(sent).isEmpty();
@@ -307,7 +350,14 @@ class SummaryServiceTest {
         List<Summary> sent = new ArrayList<>();
         SendNotificationPort sendNotification = into(sent);
 
-        new SummaryService(d1Only(), getPortfolio, LINKED, FR_PREFERENCES, sendNotification, CLOCK, PARIS).send();
+        new SummaryService(
+                        d1Only(),
+                        getPortfolio,
+                        new RecipientResolver(LINKED, FR_PREFERENCES),
+                        sendNotification,
+                        CLOCK,
+                        PARIS)
+                .send();
 
         assertThat(sent.getFirst().cashOnlyAccounts())
                 .containsExactly(
@@ -323,7 +373,9 @@ class SummaryServiceTest {
                 line(otherSavings, ETF, "10", Optional.of(quote(ETF, "25")))));
         List<Summary> sent = new ArrayList<>();
 
-        new SummaryService(d1Only(), getPortfolio, LINKED, FR_PREFERENCES, into(sent), CLOCK, PARIS).send();
+        new SummaryService(
+                        d1Only(), getPortfolio, new RecipientResolver(LINKED, FR_PREFERENCES), into(sent), CLOCK, PARIS)
+                .send();
 
         assertThat(sent.getFirst().cashOnlyAccounts()).isEmpty();
     }
@@ -334,7 +386,9 @@ class SummaryServiceTest {
                 List.of(line(LIVRET_A, EUROS, "20000", Optional.of(par())), line(LDDS, ETF, "10", Optional.empty())));
         List<Summary> sent = new ArrayList<>();
 
-        new SummaryService(d1Only(), getPortfolio, LINKED, FR_PREFERENCES, into(sent), CLOCK, PARIS).send();
+        new SummaryService(
+                        d1Only(), getPortfolio, new RecipientResolver(LINKED, FR_PREFERENCES), into(sent), CLOCK, PARIS)
+                .send();
 
         assertThat(sent.getFirst().cashOnlyAccounts())
                 .containsExactly(
@@ -352,7 +406,9 @@ class SummaryServiceTest {
                 line(LIVRET_A, usdEtf, "10", Optional.of(usdQuote))));
         List<Summary> sent = new ArrayList<>();
 
-        new SummaryService(d1Only(), getPortfolio, LINKED, FR_PREFERENCES, into(sent), CLOCK, PARIS).send();
+        new SummaryService(
+                        d1Only(), getPortfolio, new RecipientResolver(LINKED, FR_PREFERENCES), into(sent), CLOCK, PARIS)
+                .send();
 
         assertThat(sent.getFirst().cashOnlyAccounts())
                 .containsExactly(
@@ -369,7 +425,9 @@ class SummaryServiceTest {
                 List.of(line(PEA, EUROS, "300", Optional.of(par())), line(PEA, usdEtf, "10", Optional.of(usdQuote))));
         List<Summary> sent = new ArrayList<>();
 
-        new SummaryService(d1Only(), getPortfolio, LINKED, FR_PREFERENCES, into(sent), CLOCK, PARIS).send();
+        new SummaryService(
+                        d1Only(), getPortfolio, new RecipientResolver(LINKED, FR_PREFERENCES), into(sent), CLOCK, PARIS)
+                .send();
 
         assertThat(sent.getFirst().cashOnlyAccounts())
                 .containsExactly(

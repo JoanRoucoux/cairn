@@ -92,6 +92,30 @@ class ValuationPersistenceAdapterIT {
     }
 
     @Test
+    void findHighestBeforeExcludesTheGivenInstantAndLater() {
+        Instant early = Instant.parse("2026-09-24T13:45:00Z");
+        Instant middle = Instant.parse("2026-09-24T13:46:00Z");
+        Instant bound = Instant.parse("2026-09-24T13:47:00Z");
+        valuations.upsert(new IntradayValuation(early, new BigDecimal("90")));
+        valuations.upsert(new IntradayValuation(middle, new BigDecimal("100")));
+        valuations.upsert(new IntradayValuation(bound, new BigDecimal("500")));
+        valuations.upsert(new IntradayValuation(bound.plus(Duration.ofMinutes(1)), new BigDecimal("900")));
+
+        assertThat(valuations.findHighestBefore(bound)).hasValueSatisfying(highest -> {
+            assertThat(highest.at()).isEqualTo(middle);
+            assertThat(highest.totalEur()).isEqualByComparingTo("100");
+        });
+    }
+
+    @Test
+    void findHighestBeforeIsEmptyWhenNothingPrecedesTheInstant() {
+        Instant at = Instant.parse("2026-09-24T13:45:00Z");
+        valuations.upsert(new IntradayValuation(at, new BigDecimal("90")));
+
+        assertThat(valuations.findHighestBefore(at)).isEmpty();
+    }
+
+    @Test
     void deletesOnlyPointsStrictlyBeforeTheCutoff() {
         Instant kept = Instant.parse("2026-09-24T13:47:00Z");
         Instant removed = Instant.parse("2026-08-25T13:47:00Z");

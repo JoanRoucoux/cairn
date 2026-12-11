@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -34,6 +35,11 @@ public class SnapshotPersistenceAdapter implements LoadSnapshotsPort, SaveSnapsh
         return repository.findByAsOfBetweenOrderByAsOf(from, to).stream()
                 .map(SnapshotEntity::toDomainWithoutBreakdowns)
                 .toList();
+    }
+
+    @Override
+    public Optional<Snapshot> findHighest() {
+        return repository.findFirstByOrderByTotalEurDesc().map(SnapshotEntity::toDomainWithoutBreakdowns);
     }
 
     @Override

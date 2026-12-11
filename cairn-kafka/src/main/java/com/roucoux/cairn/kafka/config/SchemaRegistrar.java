@@ -1,6 +1,10 @@
 package com.roucoux.cairn.kafka.config;
 
+import com.roucoux.cairn.events.AllTimeHighAlertEvent;
+import com.roucoux.cairn.events.DayMoveAlertEvent;
+import com.roucoux.cairn.events.DrawdownAlertEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
+import com.roucoux.cairn.events.ValuationRecordedEvent;
 import java.util.Map;
 import org.apache.avro.Schema;
 import org.slf4j.Logger;
@@ -22,6 +26,10 @@ public class SchemaRegistrar {
 
     public void registerAll() {
         register(RefreshCompletedEvent.getClassSchema());
+        register(ValuationRecordedEvent.getClassSchema());
+        register(DayMoveAlertEvent.getClassSchema());
+        register(AllTimeHighAlertEvent.getClassSchema());
+        register(DrawdownAlertEvent.getClassSchema());
     }
 
     private void register(Schema schema) {

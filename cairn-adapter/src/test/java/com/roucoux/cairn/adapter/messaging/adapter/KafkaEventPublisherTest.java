@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,10 +16,21 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.roucoux.cairn.domain.model.AssetClass;
+import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
+import com.roucoux.cairn.domain.model.event.DayMoveAlert;
+import com.roucoux.cairn.domain.model.event.DrawdownAlert;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
+import com.roucoux.cairn.domain.model.event.ValuationRecorded;
+import com.roucoux.cairn.events.AllTimeHighAlertEvent;
+import com.roucoux.cairn.events.DayMoveAlertEvent;
+import com.roucoux.cairn.events.DrawdownAlertEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.Topics;
+import com.roucoux.cairn.events.ValuationRecordedEvent;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.apache.avro.specific.SpecificRecord;
@@ -95,5 +107,44 @@ class KafkaEventPublisherTest {
         assertThat(record.getRefreshed()).isEqualTo(3);
         assertThat(record.getFailed()).isEqualTo(2);
         assertThat(record.getMetadata().getSource()).isEqualTo("cairn-batch");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aValuationGoesToThePortfolioTopicWithNoKey() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-kafka");
+
+        publisher.publish(new ValuationRecorded(
+                Instant.parse("2026-10-25T09:30:00Z"),
+                new BigDecimal("1000"),
+                new BigDecimal("12"),
+                Optional.of(new BigDecimal("0.012"))));
+
+        ArgumentCaptor<SpecificRecord> value = ArgumentCaptor.forClass(SpecificRecord.class);
+        verify(template).send(eq(Topics.PORTFOLIO), isNull(), value.capture());
+        ValuationRecordedEvent record = (ValuationRecordedEvent) value.getValue();
+        assertThat(record.getTotal()).isEqualTo(new BigDecimal("1000.0000"));
+        assertThat(record.getMetadata().getSource()).isEqualTo("cairn-kafka");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void publishesAlertsOnTheAlertsTopic() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-kafka");
+        Instant at = Instant.parse("2026-10-25T09:30:00Z");
+
+        publisher.publish(
+                new DayMoveAlert(at, new BigDecimal("1000"), new BigDecimal("-60"), new BigDecimal("0.06"), 6));
+        publisher.publish(new AllTimeHighAlert(at, new BigDecimal("1000"), new BigDecimal("990")));
+        publisher.publish(
+                new DrawdownAlert(at, new BigDecimal("900"), new BigDecimal("1000"), at, new BigDecimal("0.1"), 10));
+
+        ArgumentCaptor<SpecificRecord> value = ArgumentCaptor.forClass(SpecificRecord.class);
+        verify(template, times(3)).send(eq(Topics.ALERTS), isNull(), value.capture());
+        assertThat(value.getAllValues())
+                .hasExactlyElementsOfTypes(
+                        DayMoveAlertEvent.class, AllTimeHighAlertEvent.class, DrawdownAlertEvent.class);
     }
 }

@@ -14,6 +14,7 @@ import com.roucoux.cairn.domain.model.Money;
 import com.roucoux.cairn.domain.model.Portfolio;
 import com.roucoux.cairn.domain.model.PriceSource;
 import com.roucoux.cairn.domain.model.Quote;
+import com.roucoux.cairn.domain.model.Snapshot;
 import com.roucoux.cairn.domain.port.in.GetHistoryUseCase;
 import com.roucoux.cairn.domain.port.in.GetIntradayHistoryUseCase;
 import com.roucoux.cairn.domain.port.out.LoadHoldingsPort;
@@ -111,7 +112,17 @@ class HistoryDomainConfigTest {
                 return Map.of();
             }
         };
-        LoadSnapshotsPort loadSnapshots = (from, to) -> List.of();
+        LoadSnapshotsPort loadSnapshots = new LoadSnapshotsPort() {
+            @Override
+            public List<Snapshot> findBetween(LocalDate from, LocalDate to) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<Snapshot> findHighest() {
+                return Optional.empty();
+            }
+        };
 
         GetHistoryUseCase useCase =
                 new HistoryDomainConfig().historyService(loadHoldings, loadInstruments, loadQuotes, loadSnapshots);
@@ -140,8 +151,17 @@ class HistoryDomainConfigTest {
                 0,
                 0);
         Clock clock = Clock.fixed(pastDay.plusDays(4).atStartOfDay(paris).toInstant(), paris);
-        LoadValuationsPort loadValuations =
-                (from, to) -> List.of(new IntradayValuation(recordedAt, new BigDecimal("108500")));
+        LoadValuationsPort loadValuations = new LoadValuationsPort() {
+            @Override
+            public List<IntradayValuation> findBetween(Instant from, Instant to) {
+                return List.of(new IntradayValuation(recordedAt, new BigDecimal("108500")));
+            }
+
+            @Override
+            public Optional<IntradayValuation> findHighestBefore(Instant before) {
+                return Optional.empty();
+            }
+        };
 
         GetIntradayHistoryUseCase useCase =
                 new HistoryDomainConfig().intradayHistoryService(() -> portfolio, loadValuations, clock);

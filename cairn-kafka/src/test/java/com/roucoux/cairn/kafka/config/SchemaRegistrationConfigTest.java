@@ -7,7 +7,12 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.roucoux.cairn.events.AllTimeHighAlertEvent;
+import com.roucoux.cairn.events.DayMoveAlertEvent;
+import com.roucoux.cairn.events.DrawdownAlertEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
+import com.roucoux.cairn.events.ValuationRecordedEvent;
+import org.apache.avro.Schema;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.http.HttpMethod;
@@ -32,8 +37,8 @@ class SchemaRegistrationConfigTest {
     private final SchemaRegistrationConfig config = new SchemaRegistrationConfig();
 
     @Test
-    void registersTheEventSchemaByContentUnderTheEventsGroup() {
-        expect("RefreshCompletedEvent", RefreshCompletedEvent.getClassSchema().toString());
+    void registersEveryEventSchemaByContentUnderTheEventsGroup() {
+        expectAll();
 
         config.schemaRegistrar(builder.build()).registerAll();
 
@@ -42,7 +47,7 @@ class SchemaRegistrationConfigTest {
 
     @Test
     void theInitialisingSingletonRegistersOnStartup() {
-        expect("RefreshCompletedEvent", RefreshCompletedEvent.getClassSchema().toString());
+        expectAll();
         SmartInitializingSingleton singleton = config.schemaRegistration(config.schemaRegistrar(builder.build()));
 
         singleton.afterSingletonsInstantiated();
@@ -63,6 +68,18 @@ class SchemaRegistrationConfigTest {
     @Test
     void buildsTheRegistryClientFromTheConfiguredUrl() {
         assertThat(config.registryRestClient(RestClient.builder(), BASE)).isNotNull();
+    }
+
+    private void expectAll() {
+        for (Schema schema : new Schema[] {
+            RefreshCompletedEvent.getClassSchema(),
+            ValuationRecordedEvent.getClassSchema(),
+            DayMoveAlertEvent.getClassSchema(),
+            AllTimeHighAlertEvent.getClassSchema(),
+            DrawdownAlertEvent.getClassSchema()
+        }) {
+            expect(schema.getName(), schema.toString());
+        }
     }
 
     private void expect(String artifactId, String schema) {

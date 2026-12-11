@@ -7,6 +7,7 @@ import com.roucoux.cairn.domain.port.out.LoadValuationsPort;
 import com.roucoux.cairn.domain.port.out.SaveValuationPort;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,6 +24,11 @@ public class ValuationPersistenceAdapter implements LoadValuationsPort, SaveValu
         return repository.findByAtGreaterThanEqualAndAtLessThanOrderByAtAsc(from, to).stream()
                 .map(IntradayValuationEntity::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Optional<IntradayValuation> findHighestBefore(Instant before) {
+        return repository.findFirstByAtLessThanOrderByTotalEurDesc(before).map(IntradayValuationEntity::toDomain);
     }
 
     @Override
