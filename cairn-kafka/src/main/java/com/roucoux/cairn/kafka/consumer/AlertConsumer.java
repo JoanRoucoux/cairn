@@ -1,6 +1,8 @@
 package com.roucoux.cairn.kafka.consumer;
 
+import com.roucoux.cairn.domain.port.in.AdjustPeakUseCase;
 import com.roucoux.cairn.domain.port.in.EvaluateAlertsUseCase;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
 import com.roucoux.cairn.events.Topics;
 import com.roucoux.cairn.events.ValuationRecordedEvent;
 import org.springframework.kafka.annotation.KafkaHandler;
@@ -13,13 +15,21 @@ public class AlertConsumer {
 
     private final EvaluateAlertsUseCase evaluateAlerts;
 
-    public AlertConsumer(EvaluateAlertsUseCase evaluateAlerts) {
+    private final AdjustPeakUseCase adjustPeak;
+
+    public AlertConsumer(EvaluateAlertsUseCase evaluateAlerts, AdjustPeakUseCase adjustPeak) {
         this.evaluateAlerts = evaluateAlerts;
+        this.adjustPeak = adjustPeak;
     }
 
     @KafkaHandler
     void onValuationRecorded(ValuationRecordedEvent event) {
         evaluateAlerts.evaluate(AlertEventMapper.toDomain(event));
+    }
+
+    @KafkaHandler
+    void onPortfolioAdjusted(PortfolioAdjustedEvent event) {
+        adjustPeak.adjust(AlertEventMapper.toDomain(event));
     }
 
     @KafkaHandler(isDefault = true)

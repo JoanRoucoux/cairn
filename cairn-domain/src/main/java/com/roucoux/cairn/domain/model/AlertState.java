@@ -12,4 +12,5 @@ public record AlertState(
         LocalDate recordNotifiedOn,
         LocalDate day,
         int dayUpTier,
-        int dayDownTier) {}
+        int dayDownTier,
+        Instant lastAdjustedAt) {}

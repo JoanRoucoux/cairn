@@ -92,9 +92,9 @@ cron, not to run continuously.
 
 `kafka` (a single-node KRaft broker), `registry` (Apicurio, which holds the Avro schemas) and `worker` (`cairn-kafka`, which declares the
 `cairn.portfolio`, `cairn.alerts` and `cairn.alerts.DLT` topics, runs the intraday refresh scheduler and consumes
-`RefreshCompletedEvent` (to record valuation points), `ValuationRecordedEvent` (to detect alerts) and the three alert events (to deliver them), once `registry` is healthy) come up with the rest of `docker compose up`.
+`RefreshCompletedEvent` (to record valuation points), `ValuationRecordedEvent` and `PortfolioAdjustedEvent` (to detect alerts) and the three alert events (to deliver them), once `registry` is healthy) come up with the rest of `docker compose up`.
 `batch`, `worker` and `api` publish to the topics through `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`; the
-API publishes only when a quote is entered by hand. Payloads are Avro binary: the broker's own
+API publishes when a quote is entered by hand and, as a `PortfolioAdjustedEvent`, after every manual edit. Payloads are Avro binary: the broker's own
 console consumer shows the records but not readable values, which is enough to see events flow
 (docs/operations.md decodes them):
 

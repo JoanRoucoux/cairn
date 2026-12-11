@@ -1,7 +1,6 @@
 package com.roucoux.cairn.kafka.config;
 
 import com.roucoux.cairn.domain.port.in.AnnounceQuotesUseCase;
-import com.roucoux.cairn.domain.port.in.EvaluateAlertsUseCase;
 import com.roucoux.cairn.domain.port.in.GetPerformanceUseCase;
 import com.roucoux.cairn.domain.port.in.GetPortfolioUseCase;
 import com.roucoux.cairn.domain.port.in.NotifyAlertUseCase;
@@ -145,7 +144,7 @@ class WorkerDomainConfig {
     }
 
     @Bean
-    EvaluateAlertsUseCase evaluateAlertsUseCase(
+    AlertService alertService(
             AlertStatePort alertState,
             LoadSnapshotsPort loadSnapshots,
             LoadValuationsPort loadValuations,

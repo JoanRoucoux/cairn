@@ -47,7 +47,8 @@ class AlertStatePersistenceAdapterIT {
                 null,
                 LocalDate.of(2026, 12, 10),
                 1,
-                0);
+                0,
+                Instant.parse("2026-12-10T08:00:00Z"));
 
         alertState.save(state);
 
@@ -64,7 +65,8 @@ class AlertStatePersistenceAdapterIT {
                 LocalDate.of(2026, 12, 9),
                 LocalDate.of(2026, 12, 10),
                 0,
-                1);
+                1,
+                null);
         AlertState second = new AlertState(
                 Instant.parse("2026-12-10T09:30:00Z"),
                 new BigDecimal("101000.0000"),
@@ -73,7 +75,8 @@ class AlertStatePersistenceAdapterIT {
                 LocalDate.of(2026, 12, 10),
                 LocalDate.of(2026, 12, 10),
                 1,
-                0);
+                0,
+                null);
         alertState.save(first);
 
         alertState.save(second);

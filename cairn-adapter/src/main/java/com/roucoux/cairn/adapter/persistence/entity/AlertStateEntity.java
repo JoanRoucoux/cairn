@@ -42,6 +42,9 @@ public class AlertStateEntity {
     @Column(name = "day_down_tier", nullable = false)
     private int dayDownTier;
 
+    @Column(name = "last_adjusted_at")
+    private Instant lastAdjustedAt;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -58,12 +61,21 @@ public class AlertStateEntity {
         entity.day = state.day();
         entity.dayUpTier = state.dayUpTier();
         entity.dayDownTier = state.dayDownTier();
+        entity.lastAdjustedAt = state.lastAdjustedAt();
         entity.updatedAt = Instant.now();
         return entity;
     }
 
     public AlertState toDomain() {
         return new AlertState(
-                lastEvaluatedAt, peakEur, peakAt, drawdownTier, recordNotifiedOn, day, dayUpTier, dayDownTier);
+                lastEvaluatedAt,
+                peakEur,
+                peakAt,
+                drawdownTier,
+                recordNotifiedOn,
+                day,
+                dayUpTier,
+                dayDownTier,
+                lastAdjustedAt);
     }
 }

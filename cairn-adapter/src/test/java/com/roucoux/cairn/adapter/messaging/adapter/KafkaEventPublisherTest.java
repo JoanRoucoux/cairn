@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,12 +20,14 @@ import com.roucoux.cairn.domain.model.AssetClass;
 import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
 import com.roucoux.cairn.domain.model.event.DayMoveAlert;
 import com.roucoux.cairn.domain.model.event.DrawdownAlert;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.model.event.ValuationRecorded;
 import com.roucoux.cairn.events.AllTimeHighAlertEvent;
 import com.roucoux.cairn.events.DayMoveAlertEvent;
 import com.roucoux.cairn.events.DrawdownAlertEvent;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.Topics;
 import com.roucoux.cairn.events.ValuationRecordedEvent;
@@ -42,6 +45,8 @@ import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class KafkaEventPublisherTest {
 
@@ -57,6 +62,10 @@ class KafkaEventPublisherTest {
 
     @AfterEach
     void detach() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        TransactionSynchronizationManager.setActualTransactionActive(false);
         logger.detachAppender(appender);
         logger.setAdditive(true);
     }
@@ -146,5 +155,94 @@ class KafkaEventPublisherTest {
         assertThat(value.getAllValues())
                 .hasExactlyElementsOfTypes(
                         DayMoveAlertEvent.class, AllTimeHighAlertEvent.class, DrawdownAlertEvent.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aPortfolioAdjustmentGoesToThePortfolioTopicWithNoKey() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
+
+        publisher.publish(new PortfolioAdjusted(
+                Instant.parse("2026-10-25T09:30:00Z"), new BigDecimal("12500"), new BigDecimal("-2500")));
+
+        ArgumentCaptor<SpecificRecord> value = ArgumentCaptor.forClass(SpecificRecord.class);
+        verify(template).send(eq(Topics.PORTFOLIO), isNull(), value.capture());
+        assertThat(((PortfolioAdjustedEvent) value.getValue()).getDelta()).isEqualTo(new BigDecimal("-2500.0000"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void publishesImmediatelyOutsideATransaction() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
+
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
+
+        verify(template).send(eq(Topics.PORTFOLIO), isNull(), any(SpecificRecord.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void defersTheSendUntilCommitInsideATransaction() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
+
+        verify(template, never()).send(anyString(), any(), any(SpecificRecord.class));
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        verify(template).send(eq(Topics.PORTFOLIO), isNull(), any(SpecificRecord.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sendsImmediatelyWhenSynchronizationIsActiveWithoutAnActualTransaction() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(false);
+
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
+
+        verify(template).send(eq(Topics.PORTFOLIO), isNull(), any(SpecificRecord.class));
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sendsNothingWhenTheTransactionRollsBack() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(synchronization ->
+                        synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+
+        verify(template, never()).send(anyString(), any(), any(SpecificRecord.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aFailureInTheDeferredSendIsLoggedAndNeverPropagated() {
+        KafkaTemplate<String, SpecificRecord> template = mock(KafkaTemplate.class);
+        when(template.send(anyString(), any(), any(SpecificRecord.class)))
+                .thenThrow(new IllegalStateException("registry down"));
+        KafkaEventPublisher publisher = new KafkaEventPublisher(template, "cairn-api");
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+
+        publisher.publish(new PortfolioAdjusted(Instant.parse("2026-10-25T09:30:00Z"), BigDecimal.ONE, BigDecimal.TEN));
+
+        assertThatCode(() -> TransactionSynchronizationManager.getSynchronizations()
+                        .forEach(TransactionSynchronization::afterCommit))
+                .doesNotThrowAnyException();
+        assertThat(appender.list).hasSize(1);
+        assertThat(appender.list.getFirst().getLevel()).isEqualTo(Level.WARN);
     }
 }

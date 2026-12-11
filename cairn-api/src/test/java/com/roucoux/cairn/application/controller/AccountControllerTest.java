@@ -24,10 +24,10 @@ import com.roucoux.cairn.domain.exception.business.SavingsAccountLineException;
 import com.roucoux.cairn.domain.model.Account;
 import com.roucoux.cairn.domain.model.AccountType;
 import com.roucoux.cairn.domain.port.in.ManageAccountUseCase;
-import com.roucoux.cairn.domain.port.in.SetCashBalanceUseCase;
 import com.roucoux.cairn.domain.port.out.LoadAccountsPort;
 import com.roucoux.cairn.infrastructure.auth.WebAuthnConfig;
 import com.roucoux.cairn.infrastructure.transaction.AccountDeletionTransaction;
+import com.roucoux.cairn.infrastructure.transaction.CashBalanceTransaction;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
@@ -63,7 +63,7 @@ class AccountControllerTest {
     private ManageAccountUseCase manageAccount;
 
     @MockitoBean
-    private SetCashBalanceUseCase setCashBalance;
+    private CashBalanceTransaction cashBalance;
 
     @MockitoBean
     private AccountDeletionTransaction deletion;
@@ -163,7 +163,7 @@ class AccountControllerTest {
                         .content("{\"amount\":732.40}"))
                 .andExpect(status().isNoContent());
 
-        verify(setCashBalance).setCashBalance(ACCOUNT_ID, new BigDecimal("732.40"));
+        verify(cashBalance).run(ACCOUNT_ID, new BigDecimal("732.40"));
     }
 
     @Test
@@ -178,7 +178,7 @@ class AccountControllerTest {
                                     .content("{\"amount\":" + amount + "}"))
                             .andExpect(status().isBadRequest()));
         }
-        verifyNoInteractions(setCashBalance);
+        verifyNoInteractions(cashBalance);
     }
 
     @Test
@@ -208,8 +208,8 @@ class AccountControllerTest {
     @Test
     void answersNotFoundForAnUnknownAccount() throws Exception {
         org.mockito.Mockito.doThrow(new NotFoundException("account", ACCOUNT_ID))
-                .when(setCashBalance)
-                .setCashBalance(any(), any());
+                .when(cashBalance)
+                .run(any(), any());
 
         mockMvc.perform(put("/accounts/{id}/cash", ACCOUNT_ID)
                         .with(user("alex"))
@@ -222,8 +222,8 @@ class AccountControllerTest {
     @Test
     void answersUnprocessableForANegativeAmountRefusedByTheDomain() throws Exception {
         org.mockito.Mockito.doThrow(new NegativeCashBalanceException())
-                .when(setCashBalance)
-                .setCashBalance(ACCOUNT_ID, new BigDecimal("-1"));
+                .when(cashBalance)
+                .run(ACCOUNT_ID, new BigDecimal("-1"));
 
         mockMvc.perform(put("/accounts/{id}/cash", ACCOUNT_ID)
                         .with(user("alex"))

@@ -7,7 +7,9 @@ import com.roucoux.cairn.domain.model.event.Alert;
 import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
 import com.roucoux.cairn.domain.model.event.DayMoveAlert;
 import com.roucoux.cairn.domain.model.event.DrawdownAlert;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.ValuationRecorded;
+import com.roucoux.cairn.domain.port.in.AdjustPeakUseCase;
 import com.roucoux.cairn.domain.port.in.EvaluateAlertsUseCase;
 import com.roucoux.cairn.domain.port.out.AlertStatePort;
 import com.roucoux.cairn.domain.port.out.LoadSnapshotsPort;
@@ -22,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public class AlertService implements EvaluateAlertsUseCase {
+public class AlertService implements EvaluateAlertsUseCase, AdjustPeakUseCase {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final BigDecimal DAY_TIER_PERCENT = BigDecimal.valueOf(2);
@@ -68,6 +70,36 @@ public class AlertService implements EvaluateAlertsUseCase {
         alerts.forEach(publishEvent::publish);
     }
 
+    @Override
+    public void adjust(PortfolioAdjusted adjustment) {
+        Optional<AlertState> current = alertState.load();
+        if (current.isEmpty()) {
+            return;
+        }
+        AlertState state = current.get();
+        if (state.lastAdjustedAt() != null && !adjustment.at().isAfter(state.lastAdjustedAt())) {
+            return;
+        }
+        alertState.save(new AlertState(
+                state.lastEvaluatedAt(),
+                shiftedPeak(state.peak(), adjustment),
+                state.peakAt(),
+                state.drawdownTier(),
+                state.recordNotifiedOn(),
+                state.day(),
+                state.dayUpTier(),
+                state.dayDownTier(),
+                adjustment.at()));
+    }
+
+    private static BigDecimal shiftedPeak(BigDecimal peak, PortfolioAdjusted adjustment) {
+        if (adjustment.totalBefore().signum() > 0) {
+            return peak.multiply(adjustment.totalBefore().add(adjustment.delta()))
+                    .divide(adjustment.totalBefore(), 4, RoundingMode.HALF_UP);
+        }
+        return peak.add(adjustment.delta()).setScale(4, RoundingMode.HALF_UP);
+    }
+
     private AlertState seed(ValuationRecorded valuation, LocalDate today) {
         BigDecimal peak = valuation.total();
         Instant peakAt = valuation.at();
@@ -95,7 +127,7 @@ public class AlertService implements EvaluateAlertsUseCase {
             }
         }
         int drawdownTier = valuation.total().compareTo(peak) < 0 ? drawdownTier(peak, valuation.total()) : 0;
-        return new AlertState(valuation.at(), peak, peakAt, drawdownTier, null, today, upTier, downTier);
+        return new AlertState(valuation.at(), peak, peakAt, drawdownTier, null, today, upTier, downTier, null);
     }
 
     private AlertState dayStep(AlertState state, ValuationRecorded valuation, LocalDate today, List<Alert> alerts) {
@@ -131,7 +163,8 @@ public class AlertService implements EvaluateAlertsUseCase {
                 state.recordNotifiedOn(),
                 today,
                 upTier,
-                downTier);
+                downTier,
+                state.lastAdjustedAt());
     }
 
     private AlertState allTimeHighStep(
@@ -152,11 +185,12 @@ public class AlertService implements EvaluateAlertsUseCase {
                 notifiedOn,
                 state.day(),
                 state.dayUpTier(),
-                state.dayDownTier());
+                state.dayDownTier(),
+                state.lastAdjustedAt());
     }
 
     private AlertState drawdownStep(AlertState state, ValuationRecorded valuation, List<Alert> alerts) {
-        if (valuation.total().compareTo(state.peak()) >= 0) {
+        if (state.peak().signum() <= 0 || valuation.total().compareTo(state.peak()) >= 0) {
             return state;
         }
         int tier = drawdownTier(state.peak(), valuation.total());
@@ -180,7 +214,8 @@ public class AlertService implements EvaluateAlertsUseCase {
                 state.recordNotifiedOn(),
                 state.day(),
                 state.dayUpTier(),
-                state.dayDownTier());
+                state.dayDownTier(),
+                state.lastAdjustedAt());
     }
 
     private static int drawdownTier(BigDecimal peak, BigDecimal total) {

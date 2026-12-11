@@ -4,7 +4,6 @@ import com.roucoux.cairn.application.mapper.AccountRestMapper;
 import com.roucoux.cairn.domain.model.Account;
 import com.roucoux.cairn.domain.model.AccountType;
 import com.roucoux.cairn.domain.port.in.ManageAccountUseCase;
-import com.roucoux.cairn.domain.port.in.SetCashBalanceUseCase;
 import com.roucoux.cairn.domain.port.out.LoadAccountsPort;
 import com.roucoux.cairn.generated.api.AccountApi;
 import com.roucoux.cairn.generated.model.AccountResponse;
@@ -12,6 +11,7 @@ import com.roucoux.cairn.generated.model.CreateAccountRequest;
 import com.roucoux.cairn.generated.model.SetCashBalanceRequest;
 import com.roucoux.cairn.generated.model.UpdateAccountRequest;
 import com.roucoux.cairn.infrastructure.transaction.AccountDeletionTransaction;
+import com.roucoux.cairn.infrastructure.transaction.CashBalanceTransaction;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -23,19 +23,19 @@ class AccountController implements AccountApi {
 
     private final LoadAccountsPort loadAccounts;
     private final ManageAccountUseCase manageAccount;
-    private final SetCashBalanceUseCase setCashBalance;
+    private final CashBalanceTransaction cashBalance;
     private final AccountDeletionTransaction accountDeletion;
     private final AccountRestMapper mapper;
 
     AccountController(
             LoadAccountsPort loadAccounts,
             ManageAccountUseCase manageAccount,
-            SetCashBalanceUseCase setCashBalance,
+            CashBalanceTransaction cashBalance,
             AccountDeletionTransaction accountDeletion,
             AccountRestMapper mapper) {
         this.loadAccounts = loadAccounts;
         this.manageAccount = manageAccount;
-        this.setCashBalance = setCashBalance;
+        this.cashBalance = cashBalance;
         this.accountDeletion = accountDeletion;
         this.mapper = mapper;
     }
@@ -74,7 +74,7 @@ class AccountController implements AccountApi {
 
     @Override
     public ResponseEntity<Void> setCashBalance(UUID id, SetCashBalanceRequest setCashBalanceRequest) {
-        setCashBalance.setCashBalance(id, setCashBalanceRequest.getAmount());
+        cashBalance.run(id, setCashBalanceRequest.getAmount());
         return ResponseEntity.noContent().build();
     }
 }

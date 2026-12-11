@@ -111,7 +111,23 @@ alert event on `cairn.alerts`; delivery (`AlertNotificationConsumer`, group `cai
 sends it to the linked chat. With no chat linked the alert is dropped, with the INFO line
 `alert not sent: no Telegram chat linked`.
 
-The detection state lives in the single row of `alert_state` (peak, tiers, last evaluated valuation).
+A holding, cash balance, account deletion or import made in the app is not meant to fire an alert: the API
+measures the net worth before and after the edit and, once it has committed, publishes a
+`PortfolioAdjusted` event with both the total before and the change. The worker scales the stored
+peak by (total before + change) / total before, so the drawdown ratio is kept (a flat addition
+would turn a 3 percent drawdown into a 5 percent one after a large withdrawal); with a total
+before of zero or less it adds the change. `peak_at` is unchanged, `last_adjusted_at` is set, and an
+event not after `last_adjusted_at` is ignored as a redelivery. Accepted limits:
+
+- A line created on a new title that has no quote yet is not counted in the edit: its first quote
+  then reads as a market move, a false all-time high near the high or a smaller drawdown.
+- A valuation in flight around an edit can be evaluated against the shifted peak, within a window of
+  milliseconds. The fix for any wrong peak is the `update alert_state` recipe below.
+- The peak taken before the deploy of this feature came from raw history, so edits made before it
+  stay in it.
+- The drawdown message shows the shifted peak with its original date.
+
+The detection state lives in the single row of `alert_state` (peak, tiers, last evaluated valuation, last adjustment).
 To start again from a clean slate, delete that row (`delete from alert_state;` on the `postgres`
 container): the next valuation seeds it again from the highest snapshot or valuation, without
 sending anything for the tiers already crossed.
@@ -173,7 +189,7 @@ docker run --rm --network cairn_default curlimages/curl:8.11.1 -s \
   http://registry:8080/apis/registry/v3/groups/com.roucoux.cairn.events/artifacts
 ```
 
-Five artifacts are expected, `RefreshCompletedEvent`, `ValuationRecordedEvent`, `DayMoveAlertEvent`, `AllTimeHighAlertEvent` and `DrawdownAlertEvent`, registered by the
+Six artifacts are expected, `RefreshCompletedEvent`, `ValuationRecordedEvent`, `PortfolioAdjustedEvent`, `DayMoveAlertEvent`, `AllTimeHighAlertEvent` and `DrawdownAlertEvent`, registered by the
 worker at startup. The registry is not published on the host.
 
 One-off cleanup after the deploy that removed the per-quote events: delete the unused `cairn.prices` topic on the broker and the `PriceUpdatedEvent` artifact from the registry (group `com.roucoux.cairn.events`). The commands are given at deploy time, not scripted.

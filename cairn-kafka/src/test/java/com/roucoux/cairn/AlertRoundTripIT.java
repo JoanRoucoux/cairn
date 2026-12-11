@@ -24,6 +24,8 @@ import com.roucoux.cairn.domain.port.out.SaveHoldingPort;
 import com.roucoux.cairn.domain.port.out.SaveInstrumentPort;
 import com.roucoux.cairn.domain.port.out.SendNotificationPort;
 import com.roucoux.cairn.domain.port.out.TelegramLinkPort;
+import com.roucoux.cairn.events.EventMetadata;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
 import com.roucoux.cairn.events.Topics;
 import com.roucoux.cairn.kafka.AlertItSupport;
 import com.roucoux.cairn.kafka.RefreshCompletedEvents;
@@ -140,7 +142,8 @@ class AlertRoundTripIT {
                 null,
                 LocalDate.parse("2026-01-02"),
                 0,
-                0));
+                0,
+                null));
     }
 
     @Test
@@ -180,6 +183,40 @@ class AlertRoundTripIT {
         assertThat(AlertItSupport.readFrom(
                         consumerFactory, Topics.ALERTS_DLT, true, Duration.ofSeconds(3), record -> true))
                 .isEmpty();
+    }
+
+    @Test
+    void anAdjustmentThenAValuationFiresNothing() {
+        telegramLink.save(new TelegramLink(new LinkedChat(4242L, "Alex", Instant.parse("2026-01-01T09:00:00Z")), null));
+        awaitTheThreeListeners();
+
+        kafkaTemplate.send(
+                Topics.PORTFOLIO,
+                PortfolioAdjustedEvent.newBuilder()
+                        .setMetadata(EventMetadata.newBuilder()
+                                .setId(UUID.randomUUID())
+                                .setOccurredAt(Instant.parse("2026-01-02T10:30:00Z"))
+                                .setSource("cairn-api")
+                                .build())
+                        .setAt(Instant.parse("2026-01-02T10:30:00Z"))
+                        .setTotalBefore(new BigDecimal("10000.0000"))
+                        .setDelta(new BigDecimal("-600.0000"))
+                        .build());
+        kafkaTemplate.send(Topics.PORTFOLIO, RefreshCompletedEvents.sample());
+
+        AlertItSupport.awaitUntil(
+                () -> jdbc.queryForObject("select count(*) from alert_state where peak_eur = 9400", Integer.class)
+                                .equals(1)
+                        && jdbc.queryForObject("select last_adjusted_at is not null from alert_state", Boolean.class)
+                                .equals(true)
+                        && jdbc.queryForObject(
+                                        "select last_evaluated_at > timestamptz '2026-01-02 10:00:00+00' from alert_state",
+                                        Boolean.class)
+                                .equals(true),
+                "the adjustment and the valuation were never both applied");
+        verifyNoInteractions(sendNotification);
+        assertThat(jdbc.queryForObject("select drawdown_tier from alert_state", Integer.class))
+                .isZero();
     }
 
     private void awaitTheThreeListeners() {
