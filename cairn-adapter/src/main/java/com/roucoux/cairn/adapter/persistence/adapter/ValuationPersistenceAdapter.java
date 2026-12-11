@@ -28,7 +28,7 @@ public class ValuationPersistenceAdapter implements LoadValuationsPort, SaveValu
 
     @Override
     public Optional<IntradayValuation> findHighestBefore(Instant before) {
-        return repository.findFirstByAtLessThanOrderByTotalEurDesc(before).map(IntradayValuationEntity::toDomain);
+        return repository.findFirstByAtLessThanOrderByTotalEurDescAtAsc(before).map(IntradayValuationEntity::toDomain);
     }
 
     @Override

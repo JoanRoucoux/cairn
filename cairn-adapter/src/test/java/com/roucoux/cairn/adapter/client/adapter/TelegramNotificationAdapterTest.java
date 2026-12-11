@@ -489,6 +489,14 @@ class TelegramNotificationAdapterTest {
     }
 
     @Test
+    void aNegativeRatioShowsTheDownEmojiEvenWhenTheEuroChangeRoundsToZero() {
+        assertSends(
+                Language.EN,
+                new DayMoveAlert(AT, new BigDecimal("100"), new BigDecimal("-0.4"), new BigDecimal("-0.020000"), 2),
+                "📉 <b>Net worth -2.00% today</b> (€0)\n💰 €100");
+    }
+
+    @Test
     void aDayMoveUpIsFormattedInEnglish() {
         assertSends(
                 Language.EN,

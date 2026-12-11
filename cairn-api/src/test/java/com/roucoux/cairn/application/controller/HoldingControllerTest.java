@@ -11,6 +11,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -338,6 +339,27 @@ class HoldingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantity").value(540))
                 .andExpect(jsonPath("$.averageCost").value(24.49));
+    }
+
+    @Test
+    void updatesAHolding() throws Exception {
+        UUID id = UUID.randomUUID();
+        Holding updated = new Holding(
+                id, UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("31"), new BigDecimal("27.10"), Instant.EPOCH);
+        when(holdingTransaction.update(id, new BigDecimal("31"), new BigDecimal("27.10")))
+                .thenReturn(updated);
+
+        mockMvc.perform(patch("/holdings/{id}", id)
+                        .with(user("alex"))
+                        .with(csrf())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"quantity\":31,\"averageCost\":27.10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.quantity").value(31))
+                .andExpect(jsonPath("$.averageCost").value(27.10));
+
+        verify(holdingTransaction).update(id, new BigDecimal("31"), new BigDecimal("27.10"));
     }
 
     @Test

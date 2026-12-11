@@ -15,7 +15,7 @@ public interface IntradayValuationJpaRepository extends JpaRepository<IntradayVa
 
     List<IntradayValuationEntity> findByAtGreaterThanEqualAndAtLessThanOrderByAtAsc(Instant from, Instant to);
 
-    Optional<IntradayValuationEntity> findFirstByAtLessThanOrderByTotalEurDesc(Instant before);
+    Optional<IntradayValuationEntity> findFirstByAtLessThanOrderByTotalEurDescAtAsc(Instant before);
 
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)

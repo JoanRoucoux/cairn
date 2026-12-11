@@ -60,7 +60,7 @@ public class TelegramNotificationAdapter implements SendNotificationPort {
                 yield text(
                         language,
                         "alert.dayMove",
-                        change.signum() < 0 ? "📉" : "📈",
+                        move.dayChangeRatio().signum() < 0 ? "📉" : "📈",
                         TelegramNumbers.headlineRatio(percent(move.dayChangeRatio()), language),
                         TelegramNumbers.euros(change, true, language),
                         TelegramNumbers.euros(roundedEuros(move.total()), false, language));

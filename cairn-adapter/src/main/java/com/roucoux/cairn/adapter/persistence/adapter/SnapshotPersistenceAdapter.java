@@ -39,7 +39,7 @@ public class SnapshotPersistenceAdapter implements LoadSnapshotsPort, SaveSnapsh
 
     @Override
     public Optional<Snapshot> findHighest() {
-        return repository.findFirstByOrderByTotalEurDesc().map(SnapshotEntity::toDomainWithoutBreakdowns);
+        return repository.findFirstByOrderByTotalEurDescAsOfAsc().map(SnapshotEntity::toDomainWithoutBreakdowns);
     }
 
     @Override

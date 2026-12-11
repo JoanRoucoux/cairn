@@ -108,6 +108,20 @@ class ValuationPersistenceAdapterIT {
     }
 
     @Test
+    void findHighestBeforeReturnsTheEarliestInstantOnATie() {
+        Instant first = Instant.parse("2026-09-24T13:45:00Z");
+        Instant second = Instant.parse("2026-09-24T13:46:00Z");
+        Instant third = Instant.parse("2026-09-24T13:47:00Z");
+        Instant bound = Instant.parse("2026-09-24T13:48:00Z");
+        valuations.upsert(new IntradayValuation(third, new BigDecimal("100")));
+        valuations.upsert(new IntradayValuation(first, new BigDecimal("100")));
+        valuations.upsert(new IntradayValuation(second, new BigDecimal("100")));
+
+        assertThat(valuations.findHighestBefore(bound))
+                .hasValueSatisfying(highest -> assertThat(highest.at()).isEqualTo(first));
+    }
+
+    @Test
     void findHighestBeforeIsEmptyWhenNothingPrecedesTheInstant() {
         Instant at = Instant.parse("2026-09-24T13:45:00Z");
         valuations.upsert(new IntradayValuation(at, new BigDecimal("90")));
