@@ -10,5 +10,5 @@ public interface SnapshotJpaRepository extends JpaRepository<SnapshotEntity, Loc
 
     List<SnapshotEntity> findByAsOfBetweenOrderByAsOf(LocalDate from, LocalDate to);
 
-    Optional<SnapshotEntity> findFirstByOrderByTotalEurDesc();
+    Optional<SnapshotEntity> findFirstByOrderByTotalEurDescAsOfAsc();
 }

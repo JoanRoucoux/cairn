@@ -218,6 +218,7 @@ class AlertServiceTest {
         service.evaluate(event(minutes(15), "-500", null));
 
         assertThat(published).isEmpty();
+        assertThat(state.drawdownTier()).isZero();
     }
 
     @Test
@@ -227,6 +228,18 @@ class AlertServiceTest {
         service.evaluate(event(minutes(15), "99000", "-0.0199"));
 
         assertThat(published).isEmpty();
+    }
+
+    @Test
+    void aDayMoveOfExactlyTwoPercentDownFiresTierTwo() {
+        withState();
+
+        service.evaluate(event(minutes(15), "99000", "-0.020000"));
+
+        assertThat(published).hasSize(1);
+        DayMoveAlert alert = (DayMoveAlert) published.getFirst();
+        assertThat(alert.tierPercent()).isEqualTo(2);
+        assertThat(alert.dayChangeRatio()).isEqualByComparingTo("-0.020000");
     }
 
     @Test
@@ -275,6 +288,12 @@ class AlertServiceTest {
         service.evaluate(event(minutes(30), "99000", "-0.021"));
 
         assertThat(published).hasSize(2);
+        DayMoveAlert up = (DayMoveAlert) published.get(0);
+        DayMoveAlert down = (DayMoveAlert) published.get(1);
+        assertThat(up.dayChangeRatio().signum()).isPositive();
+        assertThat(up.tierPercent()).isEqualTo(2);
+        assertThat(down.dayChangeRatio().signum()).isNegative();
+        assertThat(down.tierPercent()).isEqualTo(2);
     }
 
     @Test
