@@ -122,16 +122,33 @@ out, a crash between the send and the offset commit, or a replay by hand can sen
 there is no sent-messages table.
 
 Read the dead letters like the other events, and check the `kafka_dlt-exception-message` header for the
-cause (a record that could not be deserialized lands there as raw bytes, without retries):
+cause. The DLT keeps its records 7 days, like the other topics. A record that could not be
+deserialized lands there as raw bytes (without retries), and `-s value=avro` stops on it, so read in two
+ways:
 
 ```bash
 docker run --rm --network cairn_default edenhill/kcat:1.7.1 \
   -b kafka:9092 -t cairn.alerts.DLT -C -e -s value=avro -r http://registry:8080/apis/ccompat/v7 -f '%o %h\n%s\n'
+docker run --rm --network cairn_default edenhill/kcat:1.7.1 \
+  -b kafka:9092 -t cairn.alerts.DLT -C -e -f '%o %h %S bytes\n'
 ```
 
-To replay one record by hand once the cause is fixed, copy its payload with `-o <offset> -c 1 -f '%s'`
-into a file and publish that file again on `cairn.alerts` with `kcat -P`; the notifier then handles it
-like a new alert.
+The first prints each alert decoded, the second only the offset, headers and size, which works for
+every record.
+
+To replay one record by hand once the cause is fixed, write its payload to a file on the host (one
+record, `-o` is its offset in the DLT), then publish the file as one message on `cairn.alerts`:
+
+```bash
+docker run --rm --network cairn_default edenhill/kcat:1.7.1 \
+  -b kafka:9092 -t cairn.alerts.DLT -C -o <offset> -c 1 -e -f '%s' > record.bin
+docker run --rm --network cairn_default -v "$PWD:/data" edenhill/kcat:1.7.1 \
+  -b kafka:9092 -t cairn.alerts -P /data/record.bin
+```
+
+A file given as an argument is one message whatever bytes it holds, which stdin is not (it splits on
+newline bytes). The notifier then handles the record like a new alert; a raw-bytes poison record is
+not worth replaying.
 
 ## Reading the events
 

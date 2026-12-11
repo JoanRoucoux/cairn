@@ -55,7 +55,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@TestPropertySource(properties = "spring.liquibase.change-log=classpath:db/changelog/changelog-master.xml")
+@TestPropertySource(
+        properties = {
+            "spring.liquibase.change-log=classpath:db/changelog/changelog-master.xml",
+            "app.alerts.delivery.initial-interval=20ms",
+            "app.alerts.delivery.multiplier=2"
+        })
 @Testcontainers
 class AlertRoundTripIT {
 
@@ -162,13 +167,15 @@ class AlertRoundTripIT {
         telegramLink.save(TelegramLink.NONE);
         awaitTheThreeListeners();
 
+        long alertsBefore = AlertItSupport.endOffset(kafka.getBootstrapServers(), Topics.ALERTS);
         kafkaTemplate.send(Topics.PORTFOLIO, RefreshCompletedEvents.sample());
 
         AlertItSupport.awaitUntil(
                 () -> Integer.valueOf(1)
                         .equals(jdbc.queryForObject("select drawdown_tier from alert_state", Integer.class)),
                 "the drawdown tier never advanced");
-        AlertItSupport.awaitGroupCaughtUp(kafka.getBootstrapServers(), "cairn-alert-notifier", Topics.ALERTS);
+        AlertItSupport.awaitGroupCaughtUpPast(
+                kafka.getBootstrapServers(), "cairn-alert-notifier", Topics.ALERTS, alertsBefore);
         verifyNoInteractions(sendNotification);
         assertThat(AlertItSupport.readFrom(
                         consumerFactory, Topics.ALERTS_DLT, true, Duration.ofSeconds(3), record -> true))

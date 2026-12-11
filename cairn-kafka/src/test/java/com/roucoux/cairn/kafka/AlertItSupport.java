@@ -71,26 +71,40 @@ public final class AlertItSupport {
         }
     }
 
-    public static void awaitGroupCaughtUp(String bootstrapServers, String group, String topic) {
+    public static long endOffset(String bootstrapServers, String topic) {
+        try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers))) {
+            return endOffset(admin, new TopicPartition(topic, 0));
+        }
+    }
+
+    public static void awaitGroupCaughtUpPast(String bootstrapServers, String group, String topic, long previousEnd) {
         TopicPartition partition = new TopicPartition(topic, 0);
         try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers))) {
             awaitUntil(
                     () -> {
                         try {
-                            long end = admin.listOffsets(Map.of(partition, OffsetSpec.latest()))
-                                    .partitionResult(partition)
-                                    .get()
-                                    .offset();
+                            long end = endOffset(admin, partition);
                             OffsetAndMetadata committed = admin.listConsumerGroupOffsets(group)
                                     .partitionsToOffsetAndMetadata()
                                     .get()
                                     .get(partition);
-                            return end > 0 && committed != null && committed.offset() == end;
+                            return end > previousEnd && committed != null && committed.offset() == end;
                         } catch (Exception failure) {
                             throw new AssertionError(failure);
                         }
                     },
-                    group + " never caught up on " + topic);
+                    group + " never caught up past " + previousEnd + " on " + topic);
+        }
+    }
+
+    private static long endOffset(Admin admin, TopicPartition partition) {
+        try {
+            return admin.listOffsets(Map.of(partition, OffsetSpec.latest()))
+                    .partitionResult(partition)
+                    .get()
+                    .offset();
+        } catch (Exception failure) {
+            throw new AssertionError(failure);
         }
     }
 
