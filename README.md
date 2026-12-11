@@ -47,6 +47,7 @@ The data shown is fictional.
 - **Quote refresh**: an intraday refresh every 15 minutes (EQUITY and ETF on weekdays during market hours, CRYPTO around the clock, at minutes 7, 22, 37 and 52) by the worker, and end-of-day batch jobs for equities, ETFs and funds.
 - **Daily snapshots** of the measured portfolio value, at 23:30 Paris time.
 - **Telegram summary** on weekdays at 19:45 Paris time: net worth, day change and each envelope's change. Recaps of the same layout follow over calendar periods: the week (Saturday 09:00), the month (the 1st, 09:00) and the year (January 1st, 09:05). They apply current quantities to the prices at the start of the period: a line bought during the period counts from the period start, and a line sold during it drops out, so its realized gain is not shown. Recaps follow the owner's language, and the chat is connected from the profile page.
+- **Telegram alerts**: a message when the day move crosses a 2 percent tier, on a new all-time high (once a day) and when the portfolio falls by 5 percent tiers from its high. Detection and delivery are two Kafka consumers, with retries and a dead letter topic on the delivery side.
 - **Passkeys** (WebAuthn) with a password fallback, sessions stored in PostgreSQL.
 - **Stale-quote detection**: a holding is flagged when its latest quote is older than its asset class allows.
 
@@ -66,12 +67,15 @@ flowchart LR
     worker -- publishes --> kafka
     api -- "manual quote" --> kafka
     kafka -- "RefreshCompletedEvent" --> worker
+    worker -- "ValuationRecordedEvent" --> kafka
+    worker -- "alerts" --> alerts{{"Kafka<br/>cairn.alerts"}}
+    alerts -- "alert consumers" --> worker
 
     api -- "instrument search" --> providers
     batch -- "end-of-day refresh" --> providers
     worker -- "intraday refresh" --> providers
     providers["Price providers<br/>Yahoo Finance, CoinGecko, SG Sirius, Amundi"]
-    worker -- "daily summary" --> telegram[Telegram]
+    worker -- "summaries, alerts" --> telegram[Telegram]
 ```
 
 The API calls the providers only to search a source for an instrument when a line is added. The batch jobs and the worker refresh quotes, and which provider answers depends on the instrument's price source. The batch jobs and the worker publish after a refresh. The API publishes only when a quote is entered by hand: a `RefreshCompletedEvent` with the `MANUAL` trigger on `cairn.portfolio`. The worker consumes `RefreshCompletedEvent` from `cairn.portfolio` to record a valuation point, so a manual quote gets one too.
@@ -86,7 +90,7 @@ There is no parent pom: the root `pom.xml` only aggregates, and each module is a
 | `cairn-adapter` | Outbound adapters: price providers, Telegram, Kafka publishing, JPA persistence. | `cairn-domain` (compile) |
 | `cairn-api` | REST application, generated from the OpenAPI contract, WebAuthn security. | `cairn-domain` (compile), `cairn-adapter` (runtime), `cairn-schema` (test) |
 | `cairn-batch` | Spring Batch application: quote refresh, snapshot and backfill jobs. | `cairn-domain` (compile), `cairn-adapter` (runtime), `cairn-schema` (test) |
-| `cairn-kafka` | Worker: topic declaration, intraday refresh scheduler, valuation consumer, Telegram summary. | `cairn-domain` (compile), `cairn-adapter` (runtime), `cairn-schema` (test) |
+| `cairn-kafka` | Worker: topic declaration, intraday refresh scheduler, valuation and alert consumers, Telegram summaries and alerts. | `cairn-domain` (compile), `cairn-adapter` (runtime), `cairn-schema` (test) |
 | `cairn-schema` | Liquibase changelogs only, no Java. | nothing |
 
 Dependency rules:
