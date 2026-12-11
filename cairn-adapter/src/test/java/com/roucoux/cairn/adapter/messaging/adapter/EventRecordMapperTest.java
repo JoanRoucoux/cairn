@@ -136,7 +136,7 @@ class EventRecordMapperTest {
                         new BigDecimal("27000.12345"),
                         new BigDecimal("30000.5"),
                         peakAt,
-                        new BigDecimal("-0.0999987"),
+                        new BigDecimal("0.0999987"),
                         10),
                 METADATA);
 
@@ -145,7 +145,7 @@ class EventRecordMapperTest {
         assertThat(record.getTotal()).isEqualTo(new BigDecimal("27000.1235"));
         assertThat(record.getPeak()).isEqualTo(new BigDecimal("30000.5000"));
         assertThat(record.getPeakAt()).isEqualTo(peakAt);
-        assertThat(record.getDrawdownRatio()).isEqualTo(new BigDecimal("-0.099999"));
+        assertThat(record.getDrawdownRatio()).isEqualTo(new BigDecimal("0.099999"));
         assertThat(record.getTierPercent()).isEqualTo(10);
     }
 }

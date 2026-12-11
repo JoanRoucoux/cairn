@@ -115,6 +115,10 @@ The detection state lives in the single row of `alert_state` (peak, tiers, last 
 To start again from a clean slate, delete that row (`delete from alert_state;` on the `postgres`
 container): the next valuation seeds it again from the highest snapshot or valuation, without
 sending anything for the tiers already crossed.
+Deleting reseeds from the same history, so a bogus high (a provider spike, a mistyped manual quote) comes straight back. Correct the row instead:
+
+    docker exec -i cairn-postgres-1 psql -U app -d app -c "update alert_state set peak_eur = <value>, peak_at = '<timestamp>', drawdown_tier = 0;"
+
 
 Delivery is at-least-once. A failed send is retried 4 times (2 s, 6 s, 18 s, 54 s) and then the
 record goes to `cairn.alerts.DLT`, which nothing consumes. A Telegram call that succeeded but timed

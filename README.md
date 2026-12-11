@@ -69,7 +69,7 @@ flowchart LR
     kafka -- "RefreshCompletedEvent" --> worker
     worker -- "ValuationRecordedEvent" --> kafka
     worker -- "alerts" --> alerts{{"Kafka<br/>cairn.alerts"}}
-    alerts -- "alert consumers" --> worker
+    alerts -- "alert events" --> worker
 
     api -- "instrument search" --> providers
     batch -- "end-of-day refresh" --> providers
@@ -78,7 +78,7 @@ flowchart LR
     worker -- "summaries, alerts" --> telegram[Telegram]
 ```
 
-The API calls the providers only to search a source for an instrument when a line is added. The batch jobs and the worker refresh quotes, and which provider answers depends on the instrument's price source. The batch jobs and the worker publish after a refresh. The API publishes only when a quote is entered by hand: a `RefreshCompletedEvent` with the `MANUAL` trigger on `cairn.portfolio`. The worker consumes `RefreshCompletedEvent` from `cairn.portfolio` to record a valuation point, so a manual quote gets one too.
+The API calls the providers only to search a source for an instrument when a line is added. The batch jobs and the worker refresh quotes, and which provider answers depends on the instrument's price source. The batch jobs and the worker publish after a refresh. The API publishes only when a quote is entered by hand: a `RefreshCompletedEvent` with the `MANUAL` trigger on `cairn.portfolio`. The worker consumes `RefreshCompletedEvent` from `cairn.portfolio` to record a valuation point, so a manual quote gets one too. After recording it, the worker publishes a `ValuationRecordedEvent`, evaluates the alert rules on it and publishes any alert on `cairn.alerts`, from which it sends the Telegram message.
 
 ### Modules
 

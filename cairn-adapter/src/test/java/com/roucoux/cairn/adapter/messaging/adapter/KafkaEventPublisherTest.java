@@ -136,10 +136,10 @@ class KafkaEventPublisherTest {
         Instant at = Instant.parse("2026-10-25T09:30:00Z");
 
         publisher.publish(
-                new DayMoveAlert(at, new BigDecimal("1000"), new BigDecimal("-60"), new BigDecimal("-0.06"), 5));
+                new DayMoveAlert(at, new BigDecimal("1000"), new BigDecimal("-60"), new BigDecimal("0.06"), 6));
         publisher.publish(new AllTimeHighAlert(at, new BigDecimal("1000"), new BigDecimal("990")));
         publisher.publish(
-                new DrawdownAlert(at, new BigDecimal("900"), new BigDecimal("1000"), at, new BigDecimal("-0.1"), 10));
+                new DrawdownAlert(at, new BigDecimal("900"), new BigDecimal("1000"), at, new BigDecimal("0.1"), 10));
 
         ArgumentCaptor<SpecificRecord> value = ArgumentCaptor.forClass(SpecificRecord.class);
         verify(template, times(3)).send(eq(Topics.ALERTS), isNull(), value.capture());

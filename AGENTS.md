@@ -311,6 +311,7 @@ holds. A rollback redeploys an already released commit and mints no version.
 - **The worker's registry `RestClient` is forced to HTTP/1.1** (`SchemaRegistrationConfig`): the JDK HTTP client's HTTP/2 upgrade times out against Apicurio. Do not remove the override.
 - **The worker must register byte-identical content.** Producers find a schema by its content, so any difference from `getClassSchema().toString()` (a reformatted or hand-edited copy) makes every producer lookup miss and every publish drop.
 - **Avro 1.12 refuses classes it does not trust.** Call `TrustedEventClasses.register()` before any Avro serialization or deserialization in a new entry point or test; production does it from `KafkaMessagingConfig`.
+- **The worker producer waits up to 2000 ms for metadata (`max.block.ms` in `cairn-kafka`'s `application.yml`), while the api and the batch keep 250.** The worker's first send to `cairn.alerts` after a start needs a metadata fetch that can exceed 250 ms. `PublishEventPort` never throws and `alert_state` has already advanced, so a timed-out alert is lost for good and no test catches it. Do not align the three producer configs.
 - **Build with `-am`** (`./mvnw verify -pl cairn-kafka -am`): a stale sibling in `~/.m2` (`cairn-events`, `cairn-adapter`) breaks the Spring context.
 
 - **A killed migration leaves a lock that blocks every later deploy.** Liquibase takes a row in

@@ -5,9 +5,12 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.apache.avro.specific.SpecificRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.kafka.autoconfigure.ConcurrentKafkaListenerContainerFactoryConfigurer;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +20,7 @@ import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConsumerRecordRecoverer;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
@@ -24,6 +28,7 @@ import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 @Configuration(proxyBeanMethods = false)
 class AlertDeliveryErrorHandlingConfig {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(AlertDeliveryErrorHandlingConfig.class);
     private static final long MAX_INTERVAL_MS = 60_000L;
     private static final int DEAD_LETTER_PARTITION = 0;
     private static final int DEAD_LETTER_MAX_BLOCK_MS = 10_000;
@@ -39,8 +44,8 @@ class AlertDeliveryErrorHandlingConfig {
         ConcurrentKafkaListenerContainerFactory<Object, Object> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         configurer.configure(factory, consumerFactory);
-        factory.setCommonErrorHandler(
-                new DefaultErrorHandler(recoverer(avroTemplate), backOff(maxRetries, initialInterval, multiplier)));
+        factory.setCommonErrorHandler(new DefaultErrorHandler(
+                loggingRecoverer(recoverer(avroTemplate)), backOff(maxRetries, initialInterval, multiplier)));
         return factory;
     }
 
@@ -50,6 +55,19 @@ class AlertDeliveryErrorHandlingConfig {
         backOff.setMultiplier(multiplier);
         backOff.setMaxInterval(MAX_INTERVAL_MS);
         return backOff;
+    }
+
+    static ConsumerRecordRecoverer loggingRecoverer(ConsumerRecordRecoverer delegate) {
+        return (ConsumerRecord<?, ?> record, Exception exception) -> {
+            Throwable cause = exception.getCause() != null ? exception.getCause() : exception;
+            LOGGER.warn(
+                    "alert dead-lettered from {}-{} offset {} ({})",
+                    record.topic(),
+                    record.partition(),
+                    record.offset(),
+                    cause.getClass().getSimpleName());
+            delegate.accept(record, exception);
+        };
     }
 
     private static DeadLetterPublishingRecoverer recoverer(KafkaTemplate<String, SpecificRecord> avroTemplate) {
