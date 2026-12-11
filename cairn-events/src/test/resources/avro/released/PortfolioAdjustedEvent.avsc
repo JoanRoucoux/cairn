@@ -1,0 +1,10 @@
+{
+  "type": "record",
+  "name": "PortfolioAdjustedEvent",
+  "namespace": "com.roucoux.cairn.events",
+  "fields": [
+    {"name": "metadata", "type": "com.roucoux.cairn.events.EventMetadata"},
+    {"name": "at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "delta", "type": {"type": "bytes", "logicalType": "decimal", "precision": 19, "scale": 4}}
+  ]
+}

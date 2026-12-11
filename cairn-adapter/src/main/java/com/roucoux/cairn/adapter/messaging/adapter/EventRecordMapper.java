@@ -3,6 +3,7 @@ package com.roucoux.cairn.adapter.messaging.adapter;
 import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
 import com.roucoux.cairn.domain.model.event.DayMoveAlert;
 import com.roucoux.cairn.domain.model.event.DrawdownAlert;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.ValuationRecorded;
 import com.roucoux.cairn.events.AllTimeHighAlertEvent;
@@ -10,6 +11,7 @@ import com.roucoux.cairn.events.AssetClass;
 import com.roucoux.cairn.events.DayMoveAlertEvent;
 import com.roucoux.cairn.events.DrawdownAlertEvent;
 import com.roucoux.cairn.events.EventMetadata;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.RefreshTrigger;
 import com.roucoux.cairn.events.ValuationRecordedEvent;
@@ -47,6 +49,14 @@ final class EventRecordMapper {
                 .setDayChangeRatio(event.dayChangeRatio()
                         .map(ratio -> ratio.setScale(RATIO_SCALE, RoundingMode.HALF_UP))
                         .orElse(null))
+                .build();
+    }
+
+    static PortfolioAdjustedEvent toRecord(PortfolioAdjusted event, EventMetadata metadata) {
+        return PortfolioAdjustedEvent.newBuilder()
+                .setMetadata(metadata)
+                .setAt(event.at())
+                .setDelta(money(event.delta()))
                 .build();
     }
 

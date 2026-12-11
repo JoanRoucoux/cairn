@@ -10,6 +10,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.roucoux.cairn.events.AllTimeHighAlertEvent;
 import com.roucoux.cairn.events.DayMoveAlertEvent;
 import com.roucoux.cairn.events.DrawdownAlertEvent;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.ValuationRecordedEvent;
 import org.apache.avro.Schema;
@@ -74,6 +75,7 @@ class SchemaRegistrationConfigTest {
         for (Schema schema : new Schema[] {
             RefreshCompletedEvent.getClassSchema(),
             ValuationRecordedEvent.getClassSchema(),
+            PortfolioAdjustedEvent.getClassSchema(),
             DayMoveAlertEvent.getClassSchema(),
             AllTimeHighAlertEvent.getClassSchema(),
             DrawdownAlertEvent.getClassSchema()

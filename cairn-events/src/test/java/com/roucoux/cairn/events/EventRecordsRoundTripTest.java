@@ -45,6 +45,17 @@ class EventRecordsRoundTripTest {
     }
 
     @Test
+    void aPortfolioAdjustedEventSurvivesBinaryEncoding() throws IOException {
+        PortfolioAdjustedEvent event = PortfolioAdjustedEvent.newBuilder()
+                .setMetadata(METADATA)
+                .setAt(Instant.parse("2026-09-24T10:15:30.123Z"))
+                .setDelta(new BigDecimal("-2500.0000"))
+                .build();
+
+        assertThat(roundTrip(event, PortfolioAdjustedEvent.class)).isEqualTo(event);
+    }
+
+    @Test
     void aValuationRecordedEventWithARatioSurvivesBinaryEncoding() throws IOException {
         ValuationRecordedEvent event = ValuationRecordedEvent.newBuilder()
                 .setMetadata(METADATA)

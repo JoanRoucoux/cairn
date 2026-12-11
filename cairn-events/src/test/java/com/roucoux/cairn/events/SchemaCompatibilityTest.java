@@ -20,6 +20,7 @@ class SchemaCompatibilityTest {
         for (Schema current : new Schema[] {
             RefreshCompletedEvent.getClassSchema(),
             ValuationRecordedEvent.getClassSchema(),
+            PortfolioAdjustedEvent.getClassSchema(),
             DayMoveAlertEvent.getClassSchema(),
             AllTimeHighAlertEvent.getClassSchema(),
             DrawdownAlertEvent.getClassSchema()

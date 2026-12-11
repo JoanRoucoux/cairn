@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.roucoux.cairn.domain.model.event.AllTimeHighAlert;
 import com.roucoux.cairn.domain.model.event.DayMoveAlert;
 import com.roucoux.cairn.domain.model.event.DrawdownAlert;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.ValuationRecorded;
 import com.roucoux.cairn.events.AllTimeHighAlertEvent;
@@ -12,6 +13,7 @@ import com.roucoux.cairn.events.AssetClass;
 import com.roucoux.cairn.events.DayMoveAlertEvent;
 import com.roucoux.cairn.events.DrawdownAlertEvent;
 import com.roucoux.cairn.events.EventMetadata;
+import com.roucoux.cairn.events.PortfolioAdjustedEvent;
 import com.roucoux.cairn.events.RefreshCompletedEvent;
 import com.roucoux.cairn.events.RefreshTrigger;
 import com.roucoux.cairn.events.ValuationRecordedEvent;
@@ -66,6 +68,16 @@ class EventRecordMapperTest {
         assertThat(record.getTotal()).isEqualTo(new BigDecimal("25950.1235"));
         assertThat(record.getDayChange()).isEqualTo(new BigDecimal("-120.5000"));
         assertThat(record.getDayChangeRatio()).isEqualTo(new BigDecimal("0.012346"));
+    }
+
+    @Test
+    void mapsPortfolioAdjustedFields() {
+        PortfolioAdjustedEvent record =
+                EventRecordMapper.toRecord(new PortfolioAdjusted(OCCURRED_AT, new BigDecimal("-2500.12345")), METADATA);
+
+        assertThat(record.getMetadata()).isEqualTo(METADATA);
+        assertThat(record.getAt()).isEqualTo(OCCURRED_AT);
+        assertThat(record.getDelta()).isEqualTo(new BigDecimal("-2500.1235"));
     }
 
     @Test
