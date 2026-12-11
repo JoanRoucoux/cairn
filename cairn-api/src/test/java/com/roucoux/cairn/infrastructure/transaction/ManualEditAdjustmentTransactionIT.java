@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 
 import com.roucoux.cairn.domain.exception.business.AccountNotEmptyException;
@@ -26,6 +27,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import org.apache.avro.specific.SpecificRecord;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +45,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.ClassUtils;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -58,6 +64,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class ManualEditAdjustmentTransactionIT {
 
     static volatile boolean failHoldingSave;
+
+    private final List<Boolean> sendsInsideASynchronization = new ArrayList<>();
 
     @Container
     @ServiceConnection
@@ -87,17 +95,26 @@ class ManualEditAdjustmentTransactionIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @BeforeEach
     void reset() {
         failHoldingSave = false;
-        clearInvocations(kafkaTemplate);
+        forgetSends();
+        doAnswer(invocation -> {
+                    sendsInsideASynchronization.add(TransactionSynchronizationManager.isSynchronizationActive());
+                    return null;
+                })
+                .when(kafkaTemplate)
+                .send(anyString(), any(), any(SpecificRecord.class));
     }
 
     @Test
     void settingACashBalanceSendsTheDifferenceAfterCommit() {
         Account account = manageAccount.create("Northwind Livret", AccountType.SAVINGS, "Northwind Bank");
         cashBalance.run(account.id(), new BigDecimal("1000"));
-        clearInvocations(kafkaTemplate);
+        forgetSends();
 
         cashBalance.run(account.id(), new BigDecimal("1500"));
 
@@ -115,7 +132,7 @@ class ManualEditAdjustmentTransactionIT {
                         "Woodgrove Notes", AssetClass.BOND, PriceSource.MANUAL, null, null, null, new BigDecimal("20")),
                 new BigDecimal("10"),
                 new BigDecimal("18"));
-        clearInvocations(kafkaTemplate);
+        forgetSends();
 
         holdingTransaction.buy(holding.id(), new BigDecimal("5"), new BigDecimal("18"));
 
@@ -133,7 +150,7 @@ class ManualEditAdjustmentTransactionIT {
                         "Woodgrove Bonds", AssetClass.BOND, PriceSource.MANUAL, null, null, null, new BigDecimal("20")),
                 new BigDecimal("10"),
                 new BigDecimal("18"));
-        clearInvocations(kafkaTemplate);
+        forgetSends();
 
         assertThatThrownBy(() -> accountDeletion.run(account.id())).isInstanceOf(AccountNotEmptyException.class);
 
@@ -168,12 +185,32 @@ class ManualEditAdjustmentTransactionIT {
                         "Woodgrove Fund", AssetClass.FUND, PriceSource.MANUAL, null, null, null, new BigDecimal("10")),
                 new BigDecimal("10"),
                 new BigDecimal("10"));
-        clearInvocations(kafkaTemplate);
+        forgetSends();
 
         manageAccount.create("Northwind Empty", AccountType.SAVINGS, "Northwind Bank");
         recordManualQuote.record(holding.instrumentId(), LocalDate.now(), new BigDecimal("12"));
 
         assertThat(adjustments()).isEmpty();
+    }
+
+    private void forgetSends() {
+        clearInvocations(kafkaTemplate);
+        sendsInsideASynchronization.clear();
+    }
+
+    @Test
+    void aRollbackAfterAMeasuredEditSendsNothing() {
+        Account account = manageAccount.create("Northwind Rollback", AccountType.SAVINGS, "Northwind Bank");
+        cashBalance.run(account.id(), new BigDecimal("1000"));
+        forgetSends();
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            cashBalance.run(account.id(), new BigDecimal("1500"));
+            status.setRollbackOnly();
+        });
+
+        assertThat(adjustments()).isEmpty();
+        assertThat(sendsInsideASynchronization).isEmpty();
     }
 
     private List<PortfolioAdjustedEvent> adjustments() {
@@ -198,7 +235,7 @@ class ManualEditAdjustmentTransactionIT {
                     }
                     return Proxy.newProxyInstance(
                             bean.getClass().getClassLoader(),
-                            org.springframework.util.ClassUtils.getAllInterfaces(bean),
+                            ClassUtils.getAllInterfaces(bean),
                             (proxy, method, args) -> {
                                 try {
                                     Object result = method.invoke(bean, args);
