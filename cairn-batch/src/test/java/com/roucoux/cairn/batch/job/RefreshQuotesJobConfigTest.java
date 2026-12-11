@@ -10,7 +10,6 @@ import com.roucoux.cairn.domain.model.RefreshReport;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.port.in.RefreshQuotesUseCase;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
-import com.roucoux.cairn.domain.port.out.SaveQuotePort;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -20,10 +19,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ItemProcessor;
 import org.springframework.batch.infrastructure.item.ItemReader;
-import org.springframework.batch.infrastructure.item.ItemWriter;
 
 class RefreshQuotesJobConfigTest {
 
@@ -32,8 +29,6 @@ class RefreshQuotesJobConfigTest {
 
     private static final Quote QUOTE_ETF =
             new Quote(ETF.id(), LocalDate.now(), new BigDecimal("456.78"), "EUR", PriceSource.YAHOO, Instant.now());
-    private static final Quote QUOTE_ETF3 = new Quote(
-            UUID.randomUUID(), LocalDate.now(), new BigDecimal("123.45"), "EUR", PriceSource.YAHOO, Instant.now());
 
     @Test
     void readsOnlyTheRefreshableInstrumentsOfTheRequestedAssetClasses() throws Exception {
@@ -53,16 +48,6 @@ class RefreshQuotesJobConfigTest {
         processor.process(ETF);
 
         assertThat(useCase.calls()).containsExactly(ETF.id());
-    }
-
-    @Test
-    void theWriterUpsertsEveryQuoteOfTheChunk() throws Exception {
-        RecordingSaveQuotePort saved = new RecordingSaveQuotePort();
-
-        ItemWriter<Quote> writer = new RefreshQuotesJobConfig().quoteWriter(saved);
-        writer.write(Chunk.of(QUOTE_ETF, QUOTE_ETF3));
-
-        assertThat(saved.upserted()).hasSize(2);
     }
 
     private static final class RecordingInstrumentsPort implements LoadInstrumentsPort {
@@ -105,24 +90,6 @@ class RefreshQuotesJobConfigTest {
 
         List<UUID> calls() {
             return calls;
-        }
-    }
-
-    private static final class RecordingSaveQuotePort implements SaveQuotePort {
-        private final List<Quote> upserted = new ArrayList<>();
-
-        @Override
-        public void upsert(Quote quote) {
-            upserted.add(quote);
-        }
-
-        @Override
-        public void upsertAll(List<Quote> quotes) {
-            upserted.addAll(quotes);
-        }
-
-        List<Quote> upserted() {
-            return upserted;
         }
     }
 }

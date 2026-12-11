@@ -27,10 +27,12 @@ import com.roucoux.cairn.domain.service.AlertNotificationService;
 import com.roucoux.cairn.domain.service.AlertService;
 import com.roucoux.cairn.domain.service.HoldingValuationService;
 import com.roucoux.cairn.domain.service.PerformanceService;
+import com.roucoux.cairn.domain.service.PortfolioAdjustmentService;
 import com.roucoux.cairn.domain.service.PortfolioService;
 import com.roucoux.cairn.domain.service.QuoteAnnouncementService;
 import com.roucoux.cairn.domain.service.QuoteFailureService;
 import com.roucoux.cairn.domain.service.QuoteRefreshService;
+import com.roucoux.cairn.domain.service.QuoteSavingService;
 import com.roucoux.cairn.domain.service.RecipientResolver;
 import com.roucoux.cairn.domain.service.SummaryService;
 import com.roucoux.cairn.domain.service.ValuationService;
@@ -84,11 +86,23 @@ class WorkerDomainConfig {
     }
 
     @Bean
+    PortfolioAdjustmentService portfolioAdjustmentService(
+            GetPortfolioUseCase getPortfolio, PublishEventPort publishEvent, Clock clock) {
+        return new PortfolioAdjustmentService(getPortfolio, publishEvent, clock);
+    }
+
+    @Bean
+    QuoteSavingService quoteSavingService(
+            SaveQuotePort saveQuote, LoadQuotesPort loadQuotes, PortfolioAdjustmentService adjustments) {
+        return new QuoteSavingService(saveQuote, loadQuotes, adjustments);
+    }
+
+    @Bean
     @Scope("prototype")
     RefreshQuotesUseCase refreshQuotes(
             List<FetchQuotePort> fetchers,
             LoadInstrumentsPort loadInstruments,
-            SaveQuotePort saveQuote,
+            QuoteSavingService saveQuote,
             RecordQuoteFailureUseCase recordFailure,
             AnnounceQuotesUseCase announceQuotes) {
         return new QuoteRefreshService(fetchers, loadInstruments, saveQuote, recordFailure, announceQuotes);

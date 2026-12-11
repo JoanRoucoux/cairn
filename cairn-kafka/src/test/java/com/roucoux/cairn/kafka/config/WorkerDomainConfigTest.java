@@ -27,6 +27,7 @@ import com.roucoux.cairn.domain.port.out.LoadQuotesPort;
 import com.roucoux.cairn.domain.port.out.RecordQuoteFailurePort;
 import com.roucoux.cairn.domain.port.out.SaveQuotePort;
 import com.roucoux.cairn.domain.port.out.SaveValuationPort;
+import com.roucoux.cairn.domain.service.QuoteSavingService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -308,8 +309,15 @@ class WorkerDomainConfigTest {
         RecordQuoteFailureUseCase recordFailure = config.recordQuoteFailureUseCase(failurePort);
         AnnounceQuotesUseCase announceQuotes = config.announceQuotes(published::add);
 
+        GetPortfolioUseCase getPortfolio = config.getPortfolioUseCase(
+                loadHoldings,
+                config.valueHoldingUseCase(loadInstruments, loadAccounts, loadQuotes, CLOCK, ZoneId.of("Europe/Paris")),
+                CLOCK);
+        QuoteSavingService quoteSaving = config.quoteSavingService(
+                saveQuote, loadQuotes, config.portfolioAdjustmentService(getPortfolio, published::add, CLOCK));
+
         RefreshQuotesUseCase refreshQuotes =
-                config.refreshQuotes(List.of(fetcher), loadInstruments, saveQuote, recordFailure, announceQuotes);
+                config.refreshQuotes(List.of(fetcher), loadInstruments, quoteSaving, recordFailure, announceQuotes);
         refreshQuotes.refreshAll(Set.of(AssetClass.CRYPTO), RefreshTrigger.SCHEDULER);
 
         assertThat(saved).isEmpty();

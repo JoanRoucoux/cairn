@@ -9,6 +9,7 @@ import com.roucoux.cairn.domain.model.Instrument;
 import com.roucoux.cairn.domain.model.PriceSource;
 import com.roucoux.cairn.domain.model.Quote;
 import com.roucoux.cairn.domain.model.event.DomainEvent;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
 import com.roucoux.cairn.domain.model.event.RefreshCompleted;
 import com.roucoux.cairn.domain.model.event.RefreshTrigger;
 import com.roucoux.cairn.domain.port.out.LoadInstrumentsPort;
@@ -37,8 +38,10 @@ class QuoteRecordingServiceTest {
 
     @Test
     void recordsAManualQuoteAndPersistsIt() {
-        QuoteRecordingService service =
-                new QuoteRecordingService(new StubLoadInstrumentsPort(List.of(LIVRET_A)), saveQuote, announcements);
+        QuoteRecordingService service = new QuoteRecordingService(
+                new StubLoadInstrumentsPort(List.of(LIVRET_A)),
+                QuoteSavingFixtures.alreadyQuoted(saveQuote),
+                announcements);
 
         Quote quote = service.record(LIVRET_A.id(), LocalDate.of(2026, 8, 20), new BigDecimal("57.48"));
 
@@ -50,8 +53,10 @@ class QuoteRecordingServiceTest {
 
     @Test
     void announcesAManualRefreshOfTheAssetClassOnceTheQuoteIsSaved() {
-        QuoteRecordingService service =
-                new QuoteRecordingService(new StubLoadInstrumentsPort(List.of(LIVRET_A)), saveQuote, announcements);
+        QuoteRecordingService service = new QuoteRecordingService(
+                new StubLoadInstrumentsPort(List.of(LIVRET_A)),
+                QuoteSavingFixtures.alreadyQuoted(saveQuote),
+                announcements);
 
         service.record(LIVRET_A.id(), LocalDate.of(2026, 8, 20), new BigDecimal("57.48"));
 
@@ -61,9 +66,24 @@ class QuoteRecordingServiceTest {
     }
 
     @Test
+    void publishesTheAdjustmentOfAFirstQuoteBeforeTheManualRefresh() {
+        QuoteRecordingService service = new QuoteRecordingService(
+                new StubLoadInstrumentsPort(List.of(LIVRET_A)),
+                QuoteSavingFixtures.neverQuoted(saveQuote, published::add),
+                announcements);
+
+        service.record(LIVRET_A.id(), LocalDate.of(2026, 8, 20), new BigDecimal("57.48"));
+
+        assertThat(published).hasSize(2);
+        assertThat(published.get(0)).isInstanceOf(PortfolioAdjusted.class);
+        assertThat(published.get(1))
+                .isEqualTo(new RefreshCompleted(Set.of(AssetClass.CASH), 1, 0, RefreshTrigger.MANUAL));
+    }
+
+    @Test
     void failsLoudlyAndPublishesNothingWhenTheInstrumentIsUnknown() {
-        QuoteRecordingService service =
-                new QuoteRecordingService(new StubLoadInstrumentsPort(List.of()), saveQuote, announcements);
+        QuoteRecordingService service = new QuoteRecordingService(
+                new StubLoadInstrumentsPort(List.of()), QuoteSavingFixtures.alreadyQuoted(saveQuote), announcements);
 
         assertThatThrownBy(() -> service.record(UUID.randomUUID(), LocalDate.now(), BigDecimal.TEN))
                 .isInstanceOf(NotFoundException.class);
@@ -114,6 +134,7 @@ class QuoteRecordingServiceTest {
 
         @Override
         public void upsertAll(List<Quote> quotes) {
+            calls.add("save");
             saved.addAll(quotes);
         }
 

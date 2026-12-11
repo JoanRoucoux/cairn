@@ -118,6 +118,24 @@ class QuoteRefreshServiceTest {
     }
 
     @Test
+    void publishesTheAdjustmentOfAFirstQuoteBeforeTheRefreshAnnouncement() {
+        List<String> sequence = new ArrayList<>();
+        AnnounceQuotesUseCase announce = (classes, refreshed, failed, trigger) -> sequence.add("completed");
+        QuoteRefreshService service = new QuoteRefreshService(
+                List.of(new RecordingPort(PriceSource.YAHOO)),
+                new StubLoadInstrumentsPort(List.of(ETF)),
+                QuoteSavingFixtures.neverQuoted(
+                        new NoOpSaveQuotePort(),
+                        event -> sequence.add(event.getClass().getSimpleName())),
+                new RecordingFailurePort(),
+                announce);
+
+        service.refreshAll(Set.of(AssetClass.ETF), RefreshTrigger.MANUAL);
+
+        assertThat(sequence).containsExactly("PortfolioAdjusted", "completed");
+    }
+
+    @Test
     void doesNotPurgeWhenNothingFailed() {
         RecordingFailurePort failures = new RecordingFailurePort();
 
@@ -135,7 +153,7 @@ class QuoteRefreshServiceTest {
         QuoteRefreshService service = new QuoteRefreshService(
                 List.of(new FailingPort(PriceSource.YAHOO, ETF2.id())),
                 new StubLoadInstrumentsPort(List.of(ETF2, ETF)),
-                new NoOpSaveQuotePort(),
+                QuoteSavingFixtures.alreadyQuoted(new NoOpSaveQuotePort()),
                 failures,
                 announce);
 
@@ -152,7 +170,7 @@ class QuoteRefreshServiceTest {
         QuoteRefreshService service = new QuoteRefreshService(
                 List.of(new CrashingPort(PriceSource.YAHOO, ETF2.id())),
                 new StubLoadInstrumentsPort(List.of(ETF2, ETF), Set.of(ETF2.id())),
-                new NoOpSaveQuotePort(),
+                QuoteSavingFixtures.alreadyQuoted(new NoOpSaveQuotePort()),
                 failures,
                 new NoOpAnnounceQuotesUseCase());
 
@@ -184,7 +202,7 @@ class QuoteRefreshServiceTest {
         QuoteRefreshService service = new QuoteRefreshService(
                 List.of(fetcher),
                 new StubLoadInstrumentsPort(List.of(aaa, bbb, ccc)),
-                new NoOpSaveQuotePort(),
+                QuoteSavingFixtures.alreadyQuoted(new NoOpSaveQuotePort()),
                 new RecordingFailurePort(),
                 announced);
 
@@ -203,7 +221,7 @@ class QuoteRefreshServiceTest {
         QuoteRefreshService service = new QuoteRefreshService(
                 List.of(new RecordingPort(PriceSource.YAHOO)),
                 new StubLoadInstrumentsPort(List.of(aaa, bbb)),
-                new FailingSaveQuotePort(bbb.id()),
+                QuoteSavingFixtures.alreadyQuoted(new FailingSaveQuotePort(bbb.id())),
                 new RecordingFailurePort(),
                 announced);
 
@@ -221,7 +239,7 @@ class QuoteRefreshServiceTest {
         return new QuoteRefreshService(
                 fetchers,
                 new StubLoadInstrumentsPort(instruments),
-                new NoOpSaveQuotePort(),
+                QuoteSavingFixtures.alreadyQuoted(new NoOpSaveQuotePort()),
                 failurePort,
                 new NoOpAnnounceQuotesUseCase());
     }
@@ -408,7 +426,9 @@ class QuoteRefreshServiceTest {
         }
 
         @Override
-        public void upsertAll(List<Quote> quotes) {}
+        public void upsertAll(List<Quote> quotes) {
+            quotes.forEach(this::upsert);
+        }
     }
 
     private static final class NoOpAnnounceQuotesUseCase implements AnnounceQuotesUseCase {

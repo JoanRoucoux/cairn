@@ -3,11 +3,29 @@ package com.roucoux.cairn.batch.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import com.roucoux.cairn.domain.model.Money;
+import com.roucoux.cairn.domain.model.Portfolio;
+import com.roucoux.cairn.domain.model.PriceSource;
+import com.roucoux.cairn.domain.model.Quote;
+import com.roucoux.cairn.domain.model.event.DomainEvent;
+import com.roucoux.cairn.domain.model.event.PortfolioAdjusted;
+import com.roucoux.cairn.domain.port.out.LoadQuotesPort;
+import com.roucoux.cairn.domain.port.out.SaveQuotePort;
+import com.roucoux.cairn.domain.service.PortfolioAdjustmentService;
+import com.roucoux.cairn.domain.service.QuoteSavingService;
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.aop.scope.ScopedProxyUtils;
+import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Scope;
@@ -50,6 +68,46 @@ class BatchDomainConfigTest {
             assertThatCode(() -> processor.postProcessBeanFactory(context.getBeanFactory()))
                     .doesNotThrowAnyException();
         }
+    }
+
+    @Test
+    void theWriterSavesTheChunkThroughTheQuoteSavingServiceSoAFirstQuoteIsAnAdjustment() throws Exception {
+        BatchDomainConfig config = new BatchDomainConfig();
+        List<Quote> saved = new ArrayList<>();
+        List<DomainEvent> published = new ArrayList<>();
+        SaveQuotePort saveQuote = new SaveQuotePort() {
+            @Override
+            public void upsert(Quote quote) {
+                saved.add(quote);
+            }
+
+            @Override
+            public void upsertAll(List<Quote> quotes) {
+                saved.addAll(quotes);
+            }
+        };
+        PortfolioAdjustmentService adjustments = config.portfolioAdjustmentService(
+                () -> new Portfolio(
+                        Money.eur(new BigDecimal(1000 + saved.size() * 100)),
+                        Money.zeroEur(),
+                        Optional.empty(),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        0,
+                        0,
+                        0),
+                published::add,
+                Clock.systemUTC());
+        QuoteSavingService quoteSaving =
+                config.quoteSavingService(saveQuote, Mockito.mock(LoadQuotesPort.class), adjustments);
+        Quote quote = new Quote(
+                UUID.randomUUID(), LocalDate.now(), new BigDecimal("50"), "EUR", PriceSource.YAHOO, Instant.now());
+
+        config.quoteWriter(quoteSaving).write(Chunk.of(quote));
+
+        assertThat(saved).containsExactly(quote);
+        assertThat(published).singleElement().isInstanceOf(PortfolioAdjusted.class);
     }
 
     @Test
