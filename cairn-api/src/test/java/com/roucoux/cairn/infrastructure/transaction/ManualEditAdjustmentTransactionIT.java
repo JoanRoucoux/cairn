@@ -118,6 +118,7 @@ class ManualEditAdjustmentTransactionIT {
 
         cashBalance.run(account.id(), new BigDecimal("1500"));
 
+        assertThat(sendsInsideASynchronization).containsExactly(true);
         assertThat(adjustments())
                 .singleElement()
                 .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("500"));
@@ -136,6 +137,7 @@ class ManualEditAdjustmentTransactionIT {
 
         holdingTransaction.buy(holding.id(), new BigDecimal("5"), new BigDecimal("18"));
 
+        assertThat(sendsInsideASynchronization).containsExactly(true);
         assertThat(adjustments())
                 .singleElement()
                 .satisfies(event -> assertThat(event.getDelta()).isEqualByComparingTo("100"));
