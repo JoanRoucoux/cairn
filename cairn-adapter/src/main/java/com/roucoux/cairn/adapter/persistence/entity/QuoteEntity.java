@@ -34,9 +34,12 @@ public class QuoteEntity {
     @Column(name = "fetched_at", nullable = false)
     private Instant fetchedAt;
 
+    @Column(name = "first_fetched_at", nullable = false)
+    private Instant firstFetchedAt;
+
     protected QuoteEntity() {}
 
     public Quote toDomain() {
-        return new Quote(id.instrumentId(), id.asOf(), price, currency, source, fetchedAt);
+        return new Quote(id.instrumentId(), id.asOf(), price, currency, source, fetchedAt, firstFetchedAt);
     }
 }

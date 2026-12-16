@@ -83,6 +83,23 @@ class QuotePersistenceAdapterIT {
     }
 
     @Test
+    void keepsTheFirstFetchTimeWhenAQuoteIsRefreshed() {
+        UUID instrumentId = givenAnInstrument();
+        LocalDate day = LocalDate.of(2026, 8, 21);
+        Instant first = Instant.parse("2026-08-24T09:00:00Z");
+        Instant second = Instant.parse("2026-08-25T09:00:00Z");
+        quotes.upsert(new Quote(instrumentId, day, new BigDecimal("1.00"), "EUR", PriceSource.YAHOO, first));
+
+        quotes.upsert(new Quote(instrumentId, day, new BigDecimal("2.00"), "EUR", PriceSource.YAHOO, second));
+
+        assertThat(latestTwo(instrumentId)).singleElement().satisfies(stored -> {
+            assertThat(stored.price()).isEqualByComparingTo("2.00");
+            assertThat(stored.fetchedAt()).isEqualTo(second);
+            assertThat(stored.firstFetchedAt()).isEqualTo(first);
+        });
+    }
+
+    @Test
     void readsTheMostRecentQuote() {
         UUID instrumentId = givenAnInstrument();
         quotes.upsertAll(List.of(
