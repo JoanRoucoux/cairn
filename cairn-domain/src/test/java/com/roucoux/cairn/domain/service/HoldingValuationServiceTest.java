@@ -142,6 +142,50 @@ class HoldingValuationServiceTest {
     }
 
     @Test
+    void countsAFundNavMoveOnTheDayItFirstArrives() {
+        Quote older = fundQuote(LocalDate.of(2026, 9, 18), "90", Instant.parse("2026-09-19T09:00:00Z"));
+        Quote nav = fundQuote(LocalDate.of(2026, 9, 21), "100", Instant.parse("2026-09-23T09:00:00Z"));
+
+        ValuedHolding line =
+                service(ETF, List.of(older, nav)).valueAll(List.of(etfLine())).get(0);
+
+        assertThat(line.previousQuote()).contains(older);
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("20");
+    }
+
+    @Test
+    void doesNotMoveALineWhoseHistoryWasBackfilledToday() {
+        Quote older = fundQuote(LocalDate.of(2026, 9, 18), "90", Instant.parse("2026-09-23T09:00:00Z"));
+        Quote latest = fundQuote(LocalDate.of(2026, 9, 21), "100", Instant.parse("2026-09-23T09:00:00Z"));
+
+        ValuedHolding line = service(ETF, List.of(older, latest))
+                .valueAll(List.of(etfLine()))
+                .get(0);
+
+        assertThat(line.previousQuote()).contains(latest);
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void doesNotReplayAFundNavMoveFetchedAgainAfterTheDayItArrived() {
+        Quote older = fundQuote(LocalDate.of(2026, 9, 18), "90", Instant.parse("2026-09-19T09:00:00Z"));
+        Quote nav = new Quote(
+                ETF.id(),
+                LocalDate.of(2026, 9, 21),
+                new BigDecimal("100"),
+                "EUR",
+                PriceSource.YAHOO,
+                Instant.parse("2026-09-23T09:00:00Z"),
+                Instant.parse("2026-09-22T09:00:00Z"));
+
+        ValuedHolding line =
+                service(ETF, List.of(older, nav)).valueAll(List.of(etfLine())).get(0);
+
+        assertThat(line.previousQuote()).contains(nav);
+        assertThat(line.dayChange().orElseThrow().amount()).isEqualByComparingTo("0");
+    }
+
+    @Test
     void doesNotMoveALineWhoseOnlyQuoteIsFromAnEarlierDay() {
         Quote latest = etfQuote(LocalDate.of(2026, 9, 22), "100");
 
@@ -224,6 +268,10 @@ class HoldingValuationServiceTest {
 
     private static Quote etfQuote(LocalDate asOf, String price) {
         return new Quote(ETF.id(), asOf, new BigDecimal(price), "EUR", PriceSource.YAHOO, Instant.EPOCH);
+    }
+
+    private static Quote fundQuote(LocalDate asOf, String price, Instant fetchedAt) {
+        return new Quote(ETF.id(), asOf, new BigDecimal(price), "EUR", PriceSource.YAHOO, fetchedAt);
     }
 
     private static Holding cash(BigDecimal amount, BigDecimal averageCost) {

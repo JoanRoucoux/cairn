@@ -53,8 +53,8 @@ public interface QuoteJpaRepository extends JpaRepository<QuoteEntity, QuoteId> 
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
-            value = "insert into quotes (instrument_id, as_of, price, currency, source, fetched_at) "
-                    + "values (:instrumentId, :asOf, :price, :currency, :source, :fetchedAt) "
+            value = "insert into quotes (instrument_id, as_of, price, currency, source, fetched_at, first_fetched_at) "
+                    + "values (:instrumentId, :asOf, :price, :currency, :source, :fetchedAt, :fetchedAt) "
                     + "on conflict (instrument_id, as_of) do update set price = excluded.price, "
                     + "currency = excluded.currency, source = excluded.source, fetched_at = excluded.fetched_at",
             nativeQuery = true)

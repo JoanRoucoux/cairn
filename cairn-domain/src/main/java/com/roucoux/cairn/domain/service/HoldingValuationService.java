@@ -87,8 +87,19 @@ public class HoldingValuationService implements ValueHoldingUseCase {
         List<Quote> latestTwo = quotes.getOrDefault(instrument.id(), List.of());
         Optional<Quote> latest = latestTwo.stream().findFirst();
         LocalDate today = LocalDate.now(clock.withZone(zone));
-        Optional<Quote> previous = latest.filter(quote -> quote.asOf().isBefore(today))
-                .or(() -> latestTwo.stream().skip(1).findFirst());
+        Optional<Quote> second = latestTwo.stream().skip(1).findFirst();
+        Optional<Quote> previous =
+                latest.filter(quote -> !movedToday(quote, second, today)).or(() -> second);
         return Optional.of(new ValuedHolding(holding, instrument, account, latest, previous));
+    }
+
+    private boolean movedToday(Quote latest, Optional<Quote> second, LocalDate today) {
+        return !latest.asOf().isBefore(today)
+                || (arrivedOn(latest, today)
+                        && second.filter(quote -> !arrivedOn(quote, today)).isPresent());
+    }
+
+    private boolean arrivedOn(Quote quote, LocalDate day) {
+        return quote.firstFetchedAt().atZone(zone).toLocalDate().equals(day);
     }
 }
