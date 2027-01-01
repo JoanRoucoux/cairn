@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17.11
+    image: postgres:17.12
     environment:
       POSTGRES_DB: app
       POSTGRES_USER: app
@@ -24,7 +24,7 @@ services:
         condition: service_healthy
 
   kafka:
-    image: apache/kafka:4.3.1
+    image: apache/kafka:4.4.0
     environment:
       CLUSTER_ID: lR5Qr19eTxSAMfX6HhybYg
       KAFKA_NODE_ID: 1
@@ -71,7 +71,7 @@ services:
         condition: service_healthy
 
   registry:
-    image: apicurio/apicurio-registry:3.3.5
+    image: apicurio/apicurio-registry:3.4.1
     environment:
       APICURIO_STORAGE_KIND: sql
       APICURIO_STORAGE_SQL_KIND: postgresql
